@@ -94,11 +94,11 @@ export async function loadGroupMembers(id: string): Promise<{ ok: true; members:
   }
 }
 
-export async function createGroup(userId: string, g: NewGroup): Promise<{ ok: true } | Failure> {
+export async function createGroup(userId: string, g: NewGroup): Promise<{ ok: true; id?: string } | Failure> {
   try {
-    const { error } = await supabase.from("group_campaigns").insert({ business_id: userId, ...g });
+    const { data, error } = await supabase.from("group_campaigns").insert({ business_id: userId, ...g }).select("id").single();
     if (error) return error.code === "P0001" && error.message ? { ok: false, message: error.message } : FAIL;
-    return { ok: true };
+    return { ok: true, id: (data as { id?: string } | null)?.id };
   } catch {
     return FAIL;
   }

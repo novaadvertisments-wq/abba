@@ -1,3 +1,4 @@
+import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -81,7 +82,7 @@ export default function NovaCampaigns() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },
   title: { ...textOnArt, ...typography.title, color: colors.text, marginTop: spacing.md },
   heading: { ...textOnArt, ...typography.heading, color: colors.text, marginTop: spacing.sm },
   hint: { ...textOnArt, ...typography.caption, color: colors.textMuted, lineHeight: 18 },

@@ -25,6 +25,7 @@ function baseOf(service: string): string {
 export function exampleImage(service: string, kind: ShotKind): ImageSourcePropType | undefined {
   const base = baseOf(service);
   if (kind === "profile") return PROFILE[base];
+  if (kind === "poster_post") return undefined; // no example picture for an opened post yet
   return POSTER_AND_OWN[base];
 }
 
@@ -39,6 +40,14 @@ export function guideLines(service: string, kind: ShotKind, appName: string): st
       "Take a screenshot. Do not edit it.",
     ];
   }
+  if (kind === "poster_post") {
+    return [
+      "Keep the ABBA poster post up for at least 24 hours. After that you can keep it or delete it.",
+      `Open the poster post on its own page in ${appName}, so the poster and the date or time it was posted are clear on the screen.`,
+      "Views are not needed for this one.",
+      "Take a screenshot. Do not edit it.",
+    ];
+  }
   const where: Record<string, string> = {
     snapchat: "Open My Story and tap the story. The time posted shows at the top and the views (the eye) at the bottom.",
     whatsapp: "Open My status and swipe up on it. The time shows at the top and Viewed by at the bottom.",
@@ -47,10 +56,13 @@ export function guideLines(service: string, kind: ShotKind, appName: string): st
     tiktok: "Open the post and look at the views under it.",
     x: "Open the post and look at the views under it.",
   };
-  const what = kind === "poster_views" ? "the ABBA poster" : "one of your own posts";
+  const poster = kind === "poster_views";
+  const what = poster ? "the ABBA poster" : "your own story (not the ABBA poster)";
   return [
     where[base] ?? "Open the views screen for it.",
-    `The screenshot must show ${what}, when it was posted and the number of views.`,
+    poster
+      ? `The screenshot must show ${what}, how long ago it was posted (at least 23 hours) and the number of views.`
+      : `The screenshot must show ${what}. It must have been up for at least 23 hours, with the time posted and the number of views showing.`,
     "Take a screenshot. Do not edit it.",
   ];
 }

@@ -1,3 +1,4 @@
+import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,7 +11,8 @@ import { DealFilesEditor } from "@/components/DealFilesEditor";
 import { FormMessage } from "@/components/FormMessage";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { SkeletonCard } from "@/components/Skeleton";
-import { StatusPill } from "@/components/StatusPill";
+import { InfoChip } from "@/components/InfoChip";
+import { ServiceTile } from "@/components/ServiceTile";
 import {
   BusinessGroup,
   GroupMember,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/groups";
 import { platformLabel } from "@/lib/novaProfile";
 import { pictureUrl } from "@/lib/pictures";
-import { COMMISSION_PERCENT, durationLabel, novaRate } from "@/lib/pricing";
+import { durationLabel } from "@/lib/pricing";
 import { shortNumber } from "@/lib/validation";
 import { colors, gold, radius, spacing, textOnArt, tiers, typography } from "@/theme";
 
@@ -132,23 +134,33 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
 
   return (
     <Card style={styles.card}>
-      <View style={styles.top}>
-        <Text style={[styles.cardTitle, styles.flex]}>{g.title}</Text>
-        <Text style={styles.price}>GHS {g.cost_ghs.toLocaleString("en-GH")}</Text>
+      <View style={styles.headTop}>
+        <ServiceTile id={g.platform} label={platformLabel(g.platform)} />
+        <View style={styles.flex}>
+          <Text style={styles.bigTitle} numberOfLines={2}>{g.title}</Text>
+          <Text style={styles.meta}>{platformLabel(g.platform)} · stays up {durationLabel(g.duration_days)}</Text>
+        </View>
+        <View style={[styles.tagChip, { backgroundColor: g.status === "open" ? colors.accent : g.status === "closed" ? gold : colors.textMuted }]}>
+          <Text style={styles.tagText}>{g.status === "open" ? "OPEN" : g.status === "closed" ? "CLOSED" : "CANCELLED"}</Text>
+        </View>
       </View>
-      <Text style={styles.meta}>
-        {platformLabel(g.platform)} · {g.city || "Anywhere in Ghana"} · stays up {durationLabel(g.duration_days)}
-      </Text>
+      <View style={styles.priceRow}>
+        <Text style={styles.bigPrice}>₵{shortNumber(g.cost_ghs)}</Text>
+        <View style={styles.chips}>
+          <InfoChip icon="people-outline" text={`${g.joined_count}/${g.max_novas}`} />
+          <InfoChip icon="location-outline" text={g.city || "Ghana"} />
+          {g.status === "open" ? <InfoChip icon="time-outline" text={timeLeft(g.join_deadline)} /> : null}
+        </View>
+      </View>
+      <View style={styles.barTrack}>
+        <View style={[styles.barFill, { width: `${Math.min(100, Math.round((g.total_views / Math.max(1, g.target_lumens * 1000)) * 100))}%` }]} />
+      </View>
       <Text style={styles.meta}>
         {g.joined_count} of {g.max_novas} Novas joined · {shortNumber(g.total_views)} of {shortNumber(g.target_lumens * 1000)} views per post
       </Text>
       <Text style={styles.meta}>
-        Fixed rate GHS {g.rate_ghs} per lumen (Novas get GHS {novaRate(g.rate_ghs)}, Aba keeps {COMMISSION_PERCENT}%). You pay only for the reach delivered, at most GHS {g.total_budget_ghs.toLocaleString("en-GH")}.
+        Fixed rate GHS {g.rate_ghs} per lumen. You pay only for the reach delivered, at most GHS {g.total_budget_ghs.toLocaleString("en-GH")}.
       </Text>
-      <View style={styles.row}>
-        <StatusPill kind={pillKind} label={pillLabel} />
-        {g.status === "open" && <Text style={styles.meta}>{timeLeft(g.join_deadline)}</Text>}
-      </View>
       {g.status === "closed" && (
         <View style={styles.gap}>
           <Text style={styles.label}>Results</Text>
@@ -182,7 +194,7 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
       {open &&
         (members ?? []).map((m) => (
           <View key={m.nova_id} style={styles.member}>
-            <Avatar uri={pictureUrl(m.nova_avatar)} name={m.nova_name} size={36} ring={tiers.spark.color} />
+            <Avatar uri={pictureUrl(m.nova_avatar)} name={m.nova_name} size={36} ring={tiers.spark.color} enlargeable />
             <View style={styles.flex}>
               <Text style={styles.name}>
                 {m.nova_name}
@@ -222,16 +234,22 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },
   title: { ...textOnArt, ...typography.title, color: colors.text, marginTop: spacing.md },
   hint: { ...textOnArt, ...typography.caption, color: colors.textMuted, lineHeight: 18 },
   body: { ...typography.body, color: colors.textMuted },
   gap: { gap: spacing.sm },
   label: { ...typography.label, color: colors.text },
   card: { gap: spacing.xs },
-  top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  cardTitle: { ...typography.label, color: colors.text },
-  price: { ...typography.heading, color: gold },
+  headTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  bigTitle: { fontSize: 19, lineHeight: 23, fontWeight: "700", color: colors.text },
+  tagChip: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, alignSelf: "flex-start" },
+  tagText: { fontSize: 11, fontWeight: "800", letterSpacing: 1, color: colors.onAccent },
+  priceRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.sm, gap: spacing.sm },
+  bigPrice: { fontSize: 38, lineHeight: 44, fontWeight: "800", color: gold, fontVariant: ["tabular-nums"] },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", flexShrink: 1 },
+  barTrack: { height: 10, borderRadius: 5, backgroundColor: colors.surfaceRaised, overflow: "hidden", marginTop: spacing.xs },
+  barFill: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
   meta: { ...typography.caption, color: colors.textMuted },
   note: { ...typography.caption, color: colors.text, lineHeight: 18 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xs },

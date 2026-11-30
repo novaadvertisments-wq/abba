@@ -6,6 +6,7 @@ export type NegStatus = "pending_business" | "pending_nova" | "agreed" | "declin
 
 export type FeedOffer = {
   id: string;
+  invited?: boolean; // the business asked me first
   title: string;
   description: string;
   budget_ghs: number;
@@ -60,7 +61,12 @@ export async function loadFeed(): Promise<{ ok: true; offers: FeedOffer[] } | Fa
   try {
     const { data, error } = await supabase.rpc("nova_open_offers");
     if (error) return FAIL;
-    return { ok: true, offers: (data ?? []) as FeedOffer[] };
+    // Offers a business invited me to ("work with this Nova again"). If that check fails the feed still works.
+    const inv = await supabase.rpc("my_invites");
+    const invited = new Set(((inv.data ?? []) as { offer_id: string }[]).map((r) => r.offer_id));
+    const offers = ((data ?? []) as FeedOffer[]).map((o) => ({ ...o, invited: invited.has(o.id) }));
+    offers.sort((a, b) => Number(!!b.invited) - Number(!!a.invited));
+    return { ok: true, offers };
   } catch {
     return FAIL;
   }

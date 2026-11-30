@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
+    borderCurve: "continuous",
     borderWidth: 1.5,
     borderColor: colors.border,
     padding: 18,

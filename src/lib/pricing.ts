@@ -10,17 +10,70 @@
 export const VIEWS_PER_LUMEN = 1000;
 
 export const PRICE_PER_LUMEN_GHS = {
-  single: 50, // one platform
-  multi: 40, // each platform in a multi-platform offer
+  single: 200, // one story service: GHS 200 for every 1,000 views (decided 23 Nov 2026)
+  multi: 160, // each service in a bundle offer
 };
 
-// PLACEHOLDER price of one lumen for each service, in GHS. Services not listed here use the single price above.
-// Snapchat Stories: GHS 150 per 1,000 viewers (provisional, decided 16 Nov 2026). The real prices come from market research.
+// ---- Post services and demonstrative ads (decided 23 Nov 2026) ----
+// Views are what ABBA rewards; followers only set the starting point. These numbers are for the owner to tweak.
+// NOTHING here is ever explained to users in the app.
+export const POST_BASE_PER_10K_FOLLOWERS_GHS = 800; // TikTok posts: base price for 10,000 followers
+export const NEUTRAL_VIEW_RATE = 0.5; // 5,000 views on 10,000 followers = multiplier 1.00
+export const MULTIPLIER_FLOOR = 0.5;
+export const MULTIPLIER_CAP = 3; // the highest multiplier for an ordinary account
+export const SMALL_ACCOUNT_FOLLOWERS = 10000; // under this many followers an account is "small"
+export const SMALL_ACCOUNT_MULTIPLIER_CAP = 4; // small accounts may earn a little more for strong views
+export const MIN_POSTS_FOR_BOOST = 4; // fewer visible posts than this and the multiplier cannot go above 1.00
+export const DEMO_MARKUP = 1.3; // demonstrative ads: the same price as the post service, plus 30% (decided 27 Nov 2026)
+
+// Each service against TikTok posts (the highest): Instagram is 20% less, X is 35% less (changed from 30% on 27 Nov 2026). Demo ads add the markup on top.
+export const POST_SERVICE_FACTOR: Record<string, number> = {
+  tiktok: 1,
+  instagram_post: 0.8,
+  x: 0.65,
+  tiktok_demo: DEMO_MARKUP,
+  instagram_demo: 0.8 * DEMO_MARKUP,
+  x_demo: 0.65 * DEMO_MARKUP,
+};
+
+export function isPostPriced(service: string): boolean {
+  return service in POST_SERVICE_FACTOR;
+}
+
+// The views multiplier: square root of (views per follower / 0.5), kept between the floor and the cap.
+export function viewsMultiplier(followers: number, typicalViews: number, postsSeen: number = MIN_POSTS_FOR_BOOST): number {
+  if (!(followers > 0)) return 1;
+  const ratio = Math.max(typicalViews, 0) / followers;
+  const cap = followers < SMALL_ACCOUNT_FOLLOWERS ? SMALL_ACCOUNT_MULTIPLIER_CAP : MULTIPLIER_CAP;
+  let m = Math.min(cap, Math.max(MULTIPLIER_FLOOR, Math.sqrt(ratio / NEUTRAL_VIEW_RATE)));
+  if (postsSeen < MIN_POSTS_FOR_BOOST) m = Math.min(m, 1);
+  return m;
+}
+
+// What one post by this Nova is worth, in GHS, rounded to the nearest 5.
+// typicalViews = the median of the posts visible on the profile screenshot.
+export function postPriceGhs(service: string, followers: number, typicalViews: number, postsSeen: number = MIN_POSTS_FOR_BOOST): number {
+  const factor = POST_SERVICE_FACTOR[service];
+  if (!factor || !(followers > 0)) return 0;
+  const raw = (followers / 10000) * POST_BASE_PER_10K_FOLLOWERS_GHS * viewsMultiplier(followers, typicalViews, postsSeen) * factor;
+  return Math.round(raw / 5) * 5;
+}
+
+// PLACEHOLDER price of one lumen for each service, in GHS. Stories use the single price above.
+// For post services and demo ads in an open offer, the price per lumen is the price of a typical (neutral) account:
+// 800 GHS for 5,000 views is 160 per 1,000 views on TikTok.
+const neutralPerLumen = (service: string) =>
+  Math.round(((POST_BASE_PER_10K_FOLLOWERS_GHS * POST_SERVICE_FACTOR[service]) / (10000 * NEUTRAL_VIEW_RATE)) * VIEWS_PER_LUMEN);
 export const SERVICE_PRICE_PER_LUMEN_GHS: Record<string, number> = {
-  snapchat: 150,
-  // Instagram Stories: 1,000 views are harder to reach on Instagram, so a lumen costs twice as much (owner's idea, 18 Nov 2026):
-  // the same money buys 500 views instead of 1,000. A placeholder until the pricing research day.
-  instagram: 300,
+  snapchat: 200,
+  instagram: 200,
+  whatsapp: 200,
+  facebook: 200,
+  tiktok: neutralPerLumen("tiktok"),
+  instagram_post: neutralPerLumen("instagram_post"),
+  x: neutralPerLumen("x"),
+  tiktok_demo: neutralPerLumen("tiktok_demo"),
+  instagram_demo: neutralPerLumen("instagram_demo"),
 };
 const pricePerLumen = (service: string, fallback: number) => SERVICE_PRICE_PER_LUMEN_GHS[service] ?? fallback;
 
@@ -75,13 +128,15 @@ export const GROUP_LUMEN_OPTIONS = [5, 10, 20, 50, 100]; // quick picks; a busin
 export const GROUP_MIN_LUMENS = 5; // the smallest group campaign
 export const GROUP_MARKUP_PERCENT = 20; // group campaigns cost 20% more per lumen (placeholder)
 
-// The price of a lumen in a group campaign is FIXED: nobody types their own price.
-// PLACEHOLDER (keep in step with lumen_rate() in abba-day10c-setup.sql).
-export const groupRate = (durationDays: number) =>
-  Math.round((PRICE_PER_LUMEN_GHS.single * (100 + GROUP_MARKUP_PERCENT) / 100) * (DURATION_FACTOR[durationDays] ?? 1));
+// The price of a lumen in a group campaign is FIXED: nobody types their own price. Each service has its own price per
+// lumen (stories 200, TikTok posts 160, Instagram posts 128, X posts 104), plus the group markup and the length factor.
+// PLACEHOLDER (keep in step with service_lumen_rate() in abba-day31-group-services.sql).
+const GROUP_BASE_PER_LUMEN_GHS: Record<string, number> = { tiktok: 160, instagram_post: 128, x: 104 };
+export const groupRate = (durationDays: number, service: string = "") =>
+  Math.round(((GROUP_BASE_PER_LUMEN_GHS[service] ?? PRICE_PER_LUMEN_GHS.single) * (100 + GROUP_MARKUP_PERCENT) / 100) * (DURATION_FACTOR[durationDays] ?? 1));
 
 // The most the business can be charged: every lumen at the fixed rate.
-export const groupMaxCost = (lumens: number, durationDays: number) => lumens * groupRate(durationDays);
+export const groupMaxCost = (lumens: number, durationDays: number, service: string = "") => lumens * groupRate(durationDays, service);
 
 // What a Nova earns per lumen of their reach, after Aba's cut (rounded down).
 export const novaRate = (rate: number) => Math.floor((rate * (100 - COMMISSION_PERCENT)) / 100);

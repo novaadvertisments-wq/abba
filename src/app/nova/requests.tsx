@@ -1,21 +1,29 @@
+import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
+import { InfoChip } from "@/components/InfoChip";
+import { ServiceTile } from "@/components/ServiceTile";
 import { Avatar } from "@/components/Avatar";
 import { Card } from "@/components/Card";
 import { NovaGroupCard } from "@/components/NovaGroupCard";
+import { NovaBundleCard } from "@/components/NovaBundleCard";
+import { NovaAmbassadorCard } from "@/components/NovaAmbassadorCard";
+import { NovaAmbassador, loadNovaAmbassadors } from "@/lib/ambassadors";
+import { NovaBundle, loadNovaBundles } from "@/lib/bundles";
 import { NovaGroup, loadNovaGroups } from "@/lib/groups";
 import { StatusPill } from "@/components/StatusPill";
-import { WhatToPost } from "@/components/WhatToPost";
+import { DealSteps } from "@/components/DealSteps";
 import { CounterBox } from "@/components/CounterBox";
 import { FormMessage } from "@/components/FormMessage";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { SkeletonCard } from "@/components/Skeleton";
 import { FeedOffer, expiryText, loadFeed, postByText, respond } from "@/lib/negotiation";
-import { platformLabel } from "@/lib/novaProfile";
+import { platformLabel, serviceKind } from "@/lib/novaProfile";
 import { pingBadges } from "@/lib/attention";
 import { durationLabel } from "@/lib/pricing";
 import { pictureUrl } from "@/lib/pictures";
@@ -60,39 +68,19 @@ function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => vo
     : s === "declined" || s === "closed" ? ["CLOSED", colors.textMuted]
     : ["NEW", statusColors.open];
 
+  const shortTag =
+    tagText === "NEEDS YOUR ANSWER" ? "ANSWER" : tagText === "WAITING FOR THE BUSINESS" ? "WAITING" : tagText === "DEAL AGREED" ? "DEAL" : tagText;
+  const hoursLeft = offer.expires_at ? Math.floor((new Date(offer.expires_at).getTime() - Date.now()) / 3600000) : -1;
+  const daysLeft = offer.offer_status !== "open" || hoursLeft < 0 ? "" : hoursLeft < 24 ? `${Math.max(hoursLeft, 1)}h` : `${Math.floor(hoursLeft / 24)}d`;
   const canAnswer = offer.offer_status === "open" && (s === null || s === "pending_nova");
 
-  return (
-    <Card style={styles.offer}>
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityLabel={`${offer.title}, ${offer.business_name}, GHS ${shortNumber(price)}. ${open ? "Hide" : "Show"} details`}
-        style={styles.head}
-      >
-        <Text style={[styles.tag, { color: tagColor }]}>{tagText}</Text>
-        <Text style={styles.bigTitle}>{offer.title}</Text>
-        {!!offer.business_name && (
-          <View style={styles.biz}>
-            <Avatar
-              uri={pictureUrl(offer.business_avatar)}
-              name={offer.business_name}
-              size={30}
-              ring={categoryColors[offer.business_category] ?? undefined}
-            />
-            <Text style={styles.bigBiz}>{offer.business_name}</Text>
-          </View>
-        )}
-        <Text style={styles.bigPrice}>GHS {shortNumber(price)}</Text>
-        <Text style={styles.tap}>{open ? "Hide details" : "Tap to see the details"}</Text>
-      </Pressable>
-      {open && (
-        <View style={styles.details}>
+  const detailLines = (
+    <>
           {!!CATEGORIES.find((c) => c.id === offer.business_category) && (
             <Text style={styles.meta}>{CATEGORIES.find((c) => c.id === offer.business_category)?.label}</Text>
           )}
       <Text style={styles.meta}>
-        {offer.kind === "multi" ? "Several platforms: " : ""}
+        {offer.kind === "multi" ? "Bundle: " : ""}
         {offer.platforms.map(platformLabel).join(", ")} · about {shortNumber(offer.target_views)} views ·{" "}
         {offer.city || "Anywhere in Ghana"}
       </Text>
@@ -104,7 +92,7 @@ function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => vo
       {s === "agreed" && <StatusPill kind="agreed" label="Deal agreed" />}
       {s === "pending_business" && <StatusPill kind="waiting" label="Waiting for the business" />}
       {s === "pending_nova" && offer.offer_status === "open" && <StatusPill kind="waiting" label="Needs your answer" />}
-      {s === null && offer.offer_status === "open" && <StatusPill kind="open" label="Open" />}
+      {s === null && offer.offer_status === "open" && <StatusPill kind={offer.invited ? "agreed" : "open"} label={offer.invited ? "Invited: you worked together before" : "Open"} />}
       {(s === "declined" || s === "closed") && <StatusPill kind="closed" label={s === "declined" ? "You said no" : "Taken"} />}
       {s === "agreed" && (
         <Text style={styles.good}>Deal agreed at GHS {shortNumber(offer.agreed_price ?? price)}. {postByText(offer.agreed_at, offer.post_within_days)}{postByText(offer.agreed_at, offer.post_within_days) ? ". " : ""}Posting and payment steps come next.</Text>
@@ -121,25 +109,87 @@ function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => vo
         <Text style={styles.note}>The business counter-offered GHS {shortNumber(price)}.</Text>
       )}
 
+      {canAnswer && !countering && left <= 0 && <Text style={styles.meta}>No counters left. Accept or say no.</Text>}
+      {canAnswer && !countering && left > 0 && left < MAX_COUNTERS && <Text style={styles.meta}>{left} counter{left === 1 ? "" : "s"} left</Text>}
+    </>
+  );
+
+  return (
+    <Card style={styles.offer}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityLabel={`${offer.title}, ${offer.business_name}, GHS ${shortNumber(price)}. ${open ? "Hide" : "Show"} details`}
+        style={styles.head}
+      >
+        <View style={styles.headTop}>
+          <ServiceTile id={offer.platforms[0] ?? ""} bundle={offer.kind === "multi"} label={offer.platforms.map(platformLabel).join(", ")} />
+          <View style={styles.flex}>
+            <Text style={styles.bigTitle} numberOfLines={2}>{offer.title}</Text>
+            {!!offer.business_name && (
+              <View style={styles.biz}>
+                <Avatar
+                  uri={pictureUrl(offer.business_avatar)}
+                  name={offer.business_name}
+                  size={22}
+                  ring={categoryColors[offer.business_category] ?? undefined}
+                  enlargeable
+                />
+                <Text style={styles.bigBiz} numberOfLines={1}>{offer.business_name}</Text>
+              </View>
+            )}
+          </View>
+          <View style={[styles.tagChip, { backgroundColor: tagColor }]}>
+            <Text style={styles.tagText}>{shortTag}</Text>
+          </View>
+        </View>
+        <View style={styles.priceRow}>
+          <Text style={styles.bigPrice}>₵{shortNumber(price)}</Text>
+          <View style={styles.chips}>
+            <InfoChip icon="eye-outline" text={shortNumber(offer.target_views)} />
+            <InfoChip icon="location-outline" text={offer.city || "Ghana"} />
+            {!!daysLeft && <InfoChip icon="time-outline" text={daysLeft} />}
+          </View>
+        </View>
+      </Pressable>
+
       {canAnswer && !countering && (
-        <View style={styles.actions}>
-          <Button title={`Accept GHS ${shortNumber(price)}`} loading={busy} onPress={() => act("accept")} />
-          {left > 0 ? (
-            <Button title="Counter with my price" variant="secondary" disabled={busy} onPress={() => setCountering(true)} />
-          ) : (
-            <Text style={styles.meta}>No counters left. Accept or say no.</Text>
+        <View style={styles.actionRow}>
+          <Pressable
+            onPress={() => !busy && act("accept")}
+            accessibilityRole="button"
+            accessibilityLabel={`Accept GHS ${shortNumber(price)}`}
+            style={[styles.acceptBtn, busy && { opacity: 0.6 }]}
+          >
+            <Ionicons name="checkmark" size={22} color={colors.onAccent} />
+            <Text style={styles.acceptText}>₵{shortNumber(price)}</Text>
+          </Pressable>
+          {left > 0 && (
+            <Pressable
+              onPress={() => !busy && setCountering(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Counter with my price"
+              style={styles.roundBtn}
+            >
+              <Ionicons name="swap-horizontal" size={22} color={colors.text} />
+            </Pressable>
           )}
-          <Text style={styles.link} onPress={() => !busy && act("decline")}>
-            Not interested
-          </Text>
-          {left > 0 && left < MAX_COUNTERS && <Text style={styles.meta}>{left} counter{left === 1 ? "" : "s"} left</Text>}
+          <Pressable
+            onPress={() => !busy && act("decline")}
+            accessibilityRole="button"
+            accessibilityLabel="Not interested"
+            style={styles.roundBtn}
+          >
+            <Ionicons name="close" size={22} color={colors.textMuted} />
+          </Pressable>
         </View>
       )}
+      {open && s === "agreed" && (
+        <DealSteps demo={offer.platforms.some((p) => serviceKind(p) === "demo")} offerId={offer.id} postBy={postByText(offer.agreed_at, offer.post_within_days)} details={detailLines} />
+      )}
+      {open && s !== "agreed" && <View style={styles.details}>{detailLines}</View>}
       {canAnswer && countering && (
         <CounterBox onSend={sendCounter} onCancel={() => setCountering(false)} initial={String(price)} />
-      )}
-        {s === "agreed" && <WhatToPost target={{ offerId: offer.id }} />}
-        </View>
       )}
       <FormMessage message={error} />
     </Card>
@@ -152,10 +202,14 @@ export default function NovaRequests() {
   const [error, setError] = useState("");
   const [offers, setOffers] = useState<FeedOffer[]>([]);
   const [groups, setGroups] = useState<NovaGroup[]>([]);
+  const [bundles, setBundles] = useState<NovaBundle[]>([]);
+  const [ambassadors, setAmbassadors] = useState<NovaAmbassador[]>([]);
 
   const refresh = useCallback(async () => {
-    const [r, gr] = await Promise.all([loadFeed(), loadNovaGroups()]);
+    const [r, gr, bu, am] = await Promise.all([loadFeed(), loadNovaGroups(), loadNovaBundles(), loadNovaAmbassadors()]);
+    if (am.ok) setAmbassadors(am.items);
     if (gr.ok) setGroups(gr.groups);
+    if (bu.ok) setBundles(bu.bundles);
     if (!r.ok) setError(r.message);
     else {
       setError("");
@@ -199,7 +253,7 @@ export default function NovaRequests() {
               <FormMessage message={error} />
               <Button title="Try again" variant="secondary" onPress={() => { setLoading(true); refresh(); }} />
             </View>
-          ) : offers.length === 0 && groups.length === 0 ? (
+          ) : offers.length === 0 && groups.length === 0 && bundles.length === 0 && ambassadors.length === 0 ? (
             <Card>
               <Text style={styles.body}>
                 No offers for you yet. Make sure your city and social accounts are filled in on your Profile, then pull down to refresh.
@@ -210,6 +264,10 @@ export default function NovaRequests() {
               {offers.map((o) => <OfferCard key={o.id} offer={o} onChanged={refresh} />)}
               {groups.length > 0 && <Text style={styles.heading}>Group campaigns</Text>}
               {groups.map((g) => <NovaGroupCard key={g.id} g={g} onChanged={refresh} />)}
+              {bundles.length > 0 && <Text style={styles.heading}>Bundle deals</Text>}
+              {bundles.map((b) => <NovaBundleCard key={`${b.slice_id}-${b.account_id}`} b={b} onChanged={refresh} />)}
+              {ambassadors.length > 0 && <Text style={styles.heading}>Ambassador deals</Text>}
+              {ambassadors.map((a) => <NovaAmbassadorCard key={a.id} a={a} onChanged={refresh} />)}
             </>
           )}
         </ScrollView>
@@ -221,7 +279,7 @@ export default function NovaRequests() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },
   title: { ...textOnArt, ...typography.title, color: colors.text, marginTop: spacing.md },
   hint: { ...textOnArt, ...typography.caption, color: colors.textMuted, lineHeight: 18 },
   heading: { ...textOnArt, ...typography.heading, color: colors.text, marginTop: spacing.sm },
@@ -229,11 +287,18 @@ const styles = StyleSheet.create({
   offer: { gap: spacing.xs },
   head: { gap: spacing.xs },
   details: { gap: spacing.xs, marginTop: spacing.sm },
-  tag: { ...typography.caption, fontWeight: "700", letterSpacing: 1 },
-  bigTitle: { fontSize: 26, lineHeight: 31, fontWeight: "800", color: colors.text },
-  bigBiz: { fontSize: 17, fontWeight: "700", color: colors.text, flex: 1 },
-  bigPrice: { fontSize: 30, fontWeight: "800", color: gold, marginTop: spacing.xs },
-  tap: { ...typography.caption, color: colors.textMuted },
+  headTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  bigTitle: { fontSize: 19, lineHeight: 23, fontWeight: "700", color: colors.text },
+  bigBiz: { fontSize: 14, fontWeight: "600", color: colors.textMuted, flex: 1 },
+  tagChip: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, alignSelf: "flex-start" },
+  tagText: { fontSize: 11, fontWeight: "800", letterSpacing: 1, color: colors.onAccent },
+  priceRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.sm, gap: spacing.sm },
+  bigPrice: { fontSize: 44, lineHeight: 48, fontWeight: "800", color: gold, fontVariant: ["tabular-nums"] },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", flexShrink: 1 },
+  actionRow: { flexDirection: "row", gap: 10, marginTop: spacing.md },
+  acceptBtn: { flex: 1, height: 54, borderRadius: 27, backgroundColor: colors.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  acceptText: { fontSize: 17, fontWeight: "800", color: colors.onAccent, fontVariant: ["tabular-nums"] },
+  roundBtn: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surfaceRaised, borderWidth: 1.5, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   newTag: { ...typography.caption, color: statusColors.open, fontWeight: "700", letterSpacing: 1 },
   top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   offerTitle: { ...typography.label, color: colors.text },

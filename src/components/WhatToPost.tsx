@@ -59,16 +59,23 @@ export function WhatToPost({ target }: { target: Target }) {
           onPress={saveToPhone}
         />
       )}
-      {saved && <Text style={styles.hint}>Saved to your phone. Post it from there.</Text>}
       {!!brief.file_path && (
-        <Text style={styles.hint}>
-          Save it to your phone, then post it from your gallery. To keep our storage small, the file is removed from ABBA a few days after you save it.
-        </Text>
+        <Text style={styles.hint}>Save to your gallery. The file is removed from ABBA a few days after you save it.</Text>
       )}
       {!!brief.file_path && <Text style={styles.link} onPress={open}>{busy ? "Opening..." : "Having trouble? Open in browser"}</Text>}
       {fileGone && <Text style={styles.hint}>The file was removed from ABBA to save space. Use the copy you saved on your phone.</Text>}
-      {!!brief.caption && <Text style={styles.body}>{brief.caption}</Text>}
-      {!!brief.tags && <Text style={styles.body}>{brief.tags}</Text>}
+      {!!brief.caption && (
+        <View style={styles.block}>
+          <Text style={styles.sectionHead}>Caption</Text>
+          <Text style={styles.body}>{brief.caption}</Text>
+        </View>
+      )}
+      {!!brief.tags && (
+        <View style={styles.block}>
+          <Text style={styles.sectionHead}>Hashtags</Text>
+          <Text style={styles.body}>{brief.tags}</Text>
+        </View>
+      )}
       {!!brief.link && <Text style={styles.link} onPress={() => Linking.openURL(brief.link)}>{brief.link}</Text>}
       {!!copyText && <Button title="Copy or share the caption" variant="secondary" onPress={() => Share.share({ message: copyText })} />}
       {!!error && <Text style={styles.hint}>{error}</Text>}
@@ -79,6 +86,8 @@ export function WhatToPost({ target }: { target: Target }) {
 const styles = StyleSheet.create({
   box: { gap: spacing.sm, marginTop: spacing.sm },
   title: { ...typography.heading, color: colors.text },
+  block: { gap: 2 },
+  sectionHead: { ...typography.label, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.6 },
   body: { ...typography.body, color: colors.text },
   hint: { ...typography.caption, color: colors.textMuted },
   link: { ...typography.label, color: colors.accent, textDecorationLine: "underline" },

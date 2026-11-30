@@ -1,3 +1,4 @@
+import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,13 +11,21 @@ import { ChoiceCard } from "@/components/ChoiceCard";
 import { FormMessage } from "@/components/FormMessage";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { GroupDraft, takePendingDraft } from "@/lib/groups";
-import { takePendingOffer } from "@/lib/offers";
+import { Invite, inviteNova, takePendingInvite, takePendingOffer } from "@/lib/offers";
 import { GroupForm } from "@/components/GroupForm";
-import { Radar } from "@/components/Radar";
+import { BundleForm } from "@/components/BundleForm";
+import { BusinessBundles } from "@/components/BusinessBundles";
+import { AmbassadorForm } from "@/components/AmbassadorForm";
+import { BusinessAmbassadors } from "@/components/BusinessAmbassadors";
+import { AddBox, PickedFile } from "@/components/AddBox";
+import { FormHeader, FormPanel, Heading, Hint, LumenTiles, PriceAdjuster, ServiceGrid } from "@/components/FormKit";
+import { LiveSummary, OfferLive } from "@/components/OfferLive";
+import { saveBrief } from "@/lib/dealFiles";
+import { platformLabel } from "@/lib/novaProfile";
 import { TextField } from "@/components/TextField";
 import { useAuth } from "@/lib/auth";
 import { loadBusinessProfile } from "@/lib/businessProfile";
-import { CITIES, PLATFORMS } from "@/lib/novaProfile";
+import { CITIES, PLATFORMS, serviceKind } from "@/lib/novaProfile";
 import {
   LocationState,
   checkLocation,
@@ -27,7 +36,7 @@ import { LUMEN_OPTIONS, OfferKind, DURATION_OPTIONS, POST_WITHIN_OPTIONS, durati
 import { checkBudget, checkOfferDescription, checkOfferTitle, parseBudget, shortNumber } from "@/lib/validation";
 import { colors, gold, radius, spacing, textOnArt, typography } from "@/theme";
 
-type Mode = "list" | "form" | "group" | "searching";
+type Mode = "list" | "form" | "group" | "bundle" | "ambassador" | "searching";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,6 +73,9 @@ export default function FindNovas() {
   const [locState, setLocState] = useState<LocationState>("granted");
   const [searchCity, setSearchCity] = useState("");
   const [searchKind, setSearchKind] = useState<OfferKind>("single");
+  const [live, setLive] = useState<LiveSummary | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const [file, setFile] = useState<PickedFile | null>(null);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
@@ -88,17 +100,18 @@ export default function FindNovas() {
         setMode("group");
       }
       const old = takePendingOffer();
+      setInvite(takePendingInvite());
       if (old) {
         // "Post again": the form opens filled in with the old offer.
         const known = CITIES.slice(0, -1).includes(old.city);
         setTitle(old.title);
         setDescription(old.description);
         setBudget(String(old.budget_ghs));
-        setKind(old.kind);
+        setKind("single");
         setPostWithin(old.post_within_days);
         setDuration(old.duration_days);
         setLumens(Math.max(1, Math.round(old.target_views / 1000)));
-        setPlatforms(old.platforms);
+        setPlatforms(old.platforms.slice(0, 1));
         setCityPick(old.city ? (known ? old.city : "Other") : "");
         setOtherCity(old.city && !known ? old.city : "");
         setErrors({});
@@ -109,10 +122,12 @@ export default function FindNovas() {
   );
 
   const openForm = () => {
+    setInvite(null);
     setTitle("");
     setDescription("");
     setBudget("");
-    setKind("");
+    setKind("single");
+    setFile(null);
     setPostWithin(7);
     setDuration(1);
     setLumens(null);
@@ -163,7 +178,7 @@ export default function FindNovas() {
 
   const onPost = async () => {
     const next = {
-      kind: kind ? "" : "Choose one platform or several",
+      kind: "",
       lumens: lumens ? "" : "Choose how many views you want",
       title: checkOfferTitle(title),
       description: checkOfferDescription(description),
@@ -193,28 +208,43 @@ export default function FindNovas() {
       post_within_days: postWithin,
       duration_days: duration,
     });
-    setSaving(false);
     if (!result.ok) {
+      setSaving(false);
       setFormError(result.message);
       return;
     }
-
-    // Show the radar for a few seconds while we count the matching Novas.
+    if (file && result.id) {
+      const b = await saveBrief({ offerId: result.id }, { caption: "", tags: "", link: "", file_path: file.path, file_kind: file.kind, file_name: file.name });
+      if (!b.ok) setFormError("Your offer is posted, but the file could not be attached. You can add it from your Offers tab.");
+    }
+    if (invite && result.id) {
+      const inv = await inviteNova(result.id, invite.novaId);
+      if (!inv.ok) setFormError(`Your offer is posted, but ${invite.name} could not be invited: ${inv.message}`);
+    }
+    setSaving(false);
+    setLive({ serviceId: platforms[0], title: title.trim(), sub: `${platformLabel(platforms[0])} · ${shortNumber(viewsFor(lumens as number))} views`, price: `GHS ${(parseBudget(budget) as number).toLocaleString("en-GH")}` });
+    setFile(null);
     setSearchCity(chosenCity);
     setSearchKind(kind as OfferKind);
     setSearching(true);
     setMatchCount(null);
     setMode("searching");
-    const [count, loc] = await Promise.all([
-      countMatchingNovas(chosenCity, platforms, kind as OfferKind),
-      checkLocation(),
-      wait(3800),
-    ]).then(([c, l]) => [c, l] as const);
-    setMatchCount(count);
-    setLocState(loc);
-    setSearching(false);
+    checkLocation().then(setLocState).catch(() => {});
     refresh();
   };
+
+  if (mode === "searching" && live) {
+    return (
+      <View style={styles.flex}>
+        <OfferLive
+          summary={live}
+          where={searchCity || "Ghana"}
+          onEdit={() => { setMode("list"); router.push("/business/requests"); }}
+          onDone={() => setMode("list")}
+        />
+      </View>
+    );
+  }
 
   return (
     <GraffitiBackground variant="home" strength={1}>
@@ -225,41 +255,10 @@ export default function FindNovas() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {mode === "searching" ? (
-              <View style={styles.searching}>
-                <Text style={styles.title}>{searching ? "Searching…" : "Offer posted"}</Text>
-                <Radar found={searching ? 0 : Math.min(matchCount ?? 0, 6)} />
-                {searching ? (
-                  <Text style={styles.centerText}>Looking for Novas {searchCity ? `near you in ${searchCity}` : "across Ghana"}</Text>
-                ) : (
-                  <>
-                    <Text style={styles.big}>
-                      {matchCount === null
-                        ? "Your offer is live"
-                        : matchCount === 0
-                        ? "No Novas match yet"
-                        : `${matchCount} ${matchCount === 1 ? "Nova" : "Novas"} can see your offer`}
-                    </Text>
-                    <Text style={styles.centerText}>
-                      {matchCount === 0
-                        ? "Your offer stays open. Novas " + (searchCity ? "in " + searchCity : "in Ghana") + (searchKind === "multi" ? " who accept multi-platform offers" : "") + " will see it as they join."
-                        : "They can accept your price or send a counter-offer. You will see their answers here soon."}
-                    </Text>
-                    {locState === "denied" && (
-                      <Text style={styles.hint}>
-                        Location is off, so the search used your city instead. You can allow it in your phone's settings.
-                      </Text>
-                    )}
-                    <Button
-                      title="See my offers"
-                      onPress={() => {
-                        setMode("list");
-                        router.push("/business/requests");
-                      }}
-                    />
-                  </>
-                )}
-              </View>
+            {mode === "ambassador" ? (
+              <AmbassadorForm profileCity={profileCity} onCancel={() => setMode("list")} onPosted={() => setMode("list")} />
+            ) : mode === "bundle" ? (
+              <BundleForm profileCity={profileCity} onCancel={() => setMode("list")} onPosted={(b) => { setLive(b); setSearchCity(""); setMode("searching"); }} />
             ) : mode === "group" ? (
               <GroupForm
                 key={draft ? JSON.stringify(draft) : "new"}
@@ -275,160 +274,105 @@ export default function FindNovas() {
               />
             ) : mode === "form" ? (
               <>
-                <Text style={styles.title}>New offer</Text>
-                <Text style={styles.hint}>
-                  Say what you want advertised and how many people you want to reach. We suggest a price and you can change it.
-                </Text>
-                <TextField
-                  label="Offer title"
-                  value={title}
-                  onChangeText={(t) => { setTitle(t); setErrors((e) => ({ ...e, title: undefined })); }}
-                  error={errors.title}
-                  placeholder="e.g. Promote our new jollof combo"
-                  maxLength={60}
-                />
-                <TextField
-                  label="Details (optional)"
-                  value={description}
-                  onChangeText={(t) => { setDescription(t); setErrors((e) => ({ ...e, description: undefined })); }}
-                  error={errors.description}
-                  placeholder="What should the Nova post? Any dates or links?"
-                  multiline
-                  maxLength={280}
-                  style={styles.multiline}
-                />
-                <Text style={styles.heading}>How many platforms?</Text>
-                <ChoiceCard
-                  title="One platform"
-                  description="One post or story on a single platform"
-                  icon="logo-instagram"
-                  selected={kind === "single"}
-                  onPress={() => chooseKind("single")}
-                />
-                <ChoiceCard
-                  title="Several platforms"
-                  description="The same advert on two or more. Priced higher, because the Nova does more work"
-                  icon="layers-outline"
-                  selected={kind === "multi"}
-                  onPress={() => chooseKind("multi")}
-                />
-                {!!errors.kind && <Text style={styles.error}>{errors.kind}</Text>}
-
-                {!!kind && (
-                  <>
-                    <Text style={styles.heading}>
-                      {kind === "single" ? "Which platform?" : "Which platforms? (pick two or more)"}
-                    </Text>
-                    <View style={styles.chips}>
-                      {PLATFORMS.map((p) => (
-                        <Chip
-                          key={p.id}
-                          label={p.comingSoon ? `${p.label} (soon)` : p.label}
-                          selected={platforms.includes(p.id)}
-                          disabled={p.comingSoon}
-                          onPress={() => togglePlatform(p.id)}
-                        />
-                      ))}
-                    </View>
-                    {!!errors.platforms && <Text style={styles.error}>{errors.platforms}</Text>}
-                  </>
-                )}
-
-                <Text style={styles.heading}>How much reach do you want?</Text>
-                <Text style={styles.hint}>
-                  1 lumen means about 1,000 views on each post. More lumens, more people see it.
-                </Text>
-                <View style={styles.chips}>
-                  {LUMEN_OPTIONS.map((l) => (
-                    <Chip
-                      key={l}
-                      label={`${l} ${l === 1 ? "lumen" : "lumens"}`}
-                      selected={lumens === l}
-                      onPress={() => chooseLumens(l)}
-                    />
-                  ))}
-                </View>
-                {!!errors.lumens && <Text style={styles.error}>{errors.lumens}</Text>}
-
-                {!!lumens && !!kind && (
-                  <Card style={styles.recommend}>
-                    <Text style={styles.meta}>
-                      Recommended for about {shortNumber(viewsFor(lumens))} views
-                    </Text>
-                    <Text style={styles.recoPrice}>GHS {recommended.toLocaleString("en-GH")}</Text>
-                    <Text style={styles.hint}>
-                      You can offer less or more below. Novas can accept or send back their own price.
-                    </Text>
-                  </Card>
-                )}
-                <TextField
-                  label="Your price (GHS)"
-                  value={budget}
-                  onChangeText={(t) => { setBudget(t); setErrors((e) => ({ ...e, budget: undefined })); }}
-                  error={errors.budget}
-                  keyboardType="number-pad"
-                  placeholder="e.g. 200"
-                />
-                {recommended > 0 && (parseBudget(budget) ?? recommended) < recommended * 0.6 && (
-                  <Text style={styles.hint}>
-                    That is well below the recommended price, so fewer Novas may accept.
-                  </Text>
-                )}
-
-                <Text style={styles.heading}>When should it go up?</Text>
-                <Text style={styles.hint}>
-                  This is a one-time post. Choose how soon it must be posted after you agree on the price.
-                </Text>
-                <View style={styles.chips}>
-                  {POST_WITHIN_OPTIONS.map((d) => (
-                    <Chip key={d} label={`Within ${d} days`} selected={postWithin === d} onPress={() => setPostWithin(d)} />
-                  ))}
-                </View>
-                <Text style={styles.heading}>How long should it stay up?</Text>
-                <Text style={styles.hint}>
-                  Longer adverts cost more. Stories disappear after 24 hours, so for a story the Nova will re-post or pin it.
-                </Text>
-                <View style={styles.chips}>
-                  {DURATION_OPTIONS.map((d) => (
-                    <Chip
-                      key={d}
-                      label={durationLabel(d)}
-                      selected={duration === d}
-                      onPress={() => {
-                        setDuration(d);
-                        suggest(lumens, kind, platforms.length, d);
-                      }}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.hint}>
-                  Ambassador deals, for adverts that run from 1 to 12 months, are coming later.
-                </Text>
-
-                <Text style={styles.heading}>Which city? (optional)</Text>
-                <Text style={styles.hint}>Leave it empty to reach Novas anywhere in Ghana.</Text>
-                <View style={styles.chips}>
-                  {CITIES.map((c) => (
-                    <Chip
-                      key={c}
-                      label={c}
-                      selected={cityPick === c}
-                      onPress={() => { setCityPick(cityPick === c ? "" : c); setErrors((e) => ({ ...e, city: undefined })); }}
-                    />
-                  ))}
-                </View>
-                {cityPick === "Other" && (
+                <FormHeader title="New offer" onBack={() => setMode("list")} />
+                <FormPanel>
+                  {!!invite && <Hint>{invite.name} will be asked first. Other Novas can still see it if they do not answer.</Hint>}
+                  <Hint>Say what you want advertised and how many people you want to reach. We suggest a price and you can change it.</Hint>
+                  <AddBox userId={userId} file={file} onChange={setFile} />
                   <TextField
-                    label="City or town"
-                    value={otherCity}
-                    onChangeText={(t) => { setOtherCity(t); setErrors((e) => ({ ...e, city: undefined })); }}
-                    placeholder="e.g. Ho"
+                    label="Offer title"
+                    value={title}
+                    onChangeText={(t) => { setTitle(t); setErrors((e) => ({ ...e, title: undefined })); }}
+                    error={errors.title}
+                    placeholder="e.g. Promote our new jollof combo"
+                    maxLength={60}
                   />
-                )}
-                {!!errors.city && <Text style={styles.error}>{errors.city}</Text>}
-                <FormMessage message={formError} />
-                <Button title="Post offer" loading={saving} onPress={onPost} />
-                <Button title="Cancel" variant="secondary" disabled={saving} onPress={() => setMode("list")} />
+                  <TextField
+                    label="Details (optional)"
+                    value={description}
+                    onChangeText={(t) => { setDescription(t); setErrors((e) => ({ ...e, description: undefined })); }}
+                    error={errors.description}
+                    placeholder={platforms.some((id) => serviceKind(id) === "demo") ? "What should the Nova show or try? Where and when can they meet you?" : "What should the Nova post? Any dates or links?"}
+                    multiline
+                    maxLength={280}
+                    style={styles.multiline}
+                  />
+                  <Heading>Which platform?</Heading>
+                  <ServiceGrid ids={PLATFORMS.map((p) => p.id)} selected={platforms} onToggle={togglePlatform} />
+                  {!!errors.platforms && <Text style={styles.error}>{errors.platforms}</Text>}
+                  {platforms.some((id) => serviceKind(id) === "demo") && (
+                    <Hint>
+                      A demonstrative ad is made by the Nova about your product, for example trying it on camera. Say in the details what to show and whether they should meet you. You only pay for the ad itself, not transport or delivery.
+                    </Hint>
+                  )}
+
+                  <Heading>How much reach do you want?</Heading>
+                  <LumenTiles values={LUMEN_OPTIONS} selected={lumens} onPick={chooseLumens} />
+                  {!!errors.lumens && <Text style={styles.error}>{errors.lumens}</Text>}
+
+                  {!!lumens && platforms.length > 0 && (
+                    <>
+                      <PriceAdjuster
+                        price={parseBudget(budget) ?? recommended}
+                        recommended={recommended}
+                        top={`Recommended for about ${shortNumber(viewsFor(lumens))} views`}
+                        onChange={(n) => { setBudget(String(n)); setErrors((e) => ({ ...e, budget: undefined })); }}
+                        hint="You can offer less or more. Novas can accept or send back their own price."
+                      />
+                      {!!errors.budget && <Text style={styles.error}>{errors.budget}</Text>}
+                      {recommended > 0 && (parseBudget(budget) ?? recommended) < recommended * 0.6 && (
+                        <Hint>That is well below the recommended price, so fewer Novas may accept.</Hint>
+                      )}
+                    </>
+                  )}
+
+                  <Heading>When should it go up?</Heading>
+                  <Hint>This is a one-time post. Choose how soon it must be posted after you agree on the price.</Hint>
+                  <View style={styles.chips}>
+                    {POST_WITHIN_OPTIONS.map((d) => (
+                      <Chip key={d} label={`Within ${d} days`} selected={postWithin === d} onPress={() => setPostWithin(d)} />
+                    ))}
+                  </View>
+                  <Heading>How long should it stay up?</Heading>
+                  <Hint>Stories disappear after 24 hours, so for a story the Nova will re-post or pin it.</Hint>
+                  <View style={styles.chips}>
+                    {DURATION_OPTIONS.map((d) => (
+                      <Chip
+                        key={d}
+                        label={durationLabel(d)}
+                        selected={duration === d}
+                        onPress={() => {
+                          setDuration(d);
+                          suggest(lumens, kind, platforms.length, d);
+                        }}
+                      />
+                    ))}
+                  </View>
+
+                  <Heading>Which city? (optional)</Heading>
+                  <Hint>Leave it empty to reach Novas anywhere in Ghana.</Hint>
+                  <View style={styles.chips}>
+                    {CITIES.map((c) => (
+                      <Chip
+                        key={c}
+                        label={c}
+                        selected={cityPick === c}
+                        onPress={() => { setCityPick(cityPick === c ? "" : c); setErrors((e) => ({ ...e, city: undefined })); }}
+                      />
+                    ))}
+                  </View>
+                  {cityPick === "Other" && (
+                    <TextField
+                      label="City or town"
+                      value={otherCity}
+                      onChangeText={(t) => { setOtherCity(t); setErrors((e) => ({ ...e, city: undefined })); }}
+                      placeholder="e.g. Ho"
+                    />
+                  )}
+                  {!!errors.city && <Text style={styles.error}>{errors.city}</Text>}
+                  <FormMessage message={formError} />
+                  <Button title="Post offer" loading={saving} onPress={onPost} />
+                </FormPanel>
               </>
             ) : (
               <>
@@ -460,9 +404,25 @@ export default function FindNovas() {
                       selected={false}
                       onPress={() => setMode("group")}
                     />
+                    <ChoiceCard
+                      title="Bundle deal"
+                      description="Pick your reach and where. We fill it for you"
+                      icon="layers-outline"
+                      selected={false}
+                      onPress={() => setMode("bundle")}
+                    />
+                    <ChoiceCard
+                      title="Ambassador deal"
+                      description="A long deal with Novas who post for you for months"
+                      icon="ribbon-outline"
+                      selected={false}
+                      onPress={() => setMode("ambassador")}
+                    />
                   </>
                 )}
 
+                {profileComplete !== false && <BusinessBundles />}
+                {profileComplete !== false && <BusinessAmbassadors />}
                 <Text style={styles.hint}>
                   After you post, find your offers and the Novas who answered on the Offers tab, and your group campaigns on the Campaigns tab.
                 </Text>
@@ -478,7 +438,7 @@ export default function FindNovas() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },
   title: { ...textOnArt, ...typography.title, color: colors.text, marginTop: spacing.md },
   heading: { ...textOnArt, ...typography.heading, color: colors.text },
   hint: { ...textOnArt, ...typography.caption, color: colors.textMuted, lineHeight: 18 },

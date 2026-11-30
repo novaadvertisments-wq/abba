@@ -45,7 +45,7 @@ export function ResponseRow({ r, card, onChanged }: { r: Response; card?: NovaCa
   return (
     <View style={styles.row}>
       <View style={styles.who}>
-        <Avatar uri={pictureUrl(r.nova_avatar)} name={who} size={40} ring={tiers[card?.tier ?? "spark"].color} />
+        <Avatar uri={pictureUrl(r.nova_avatar)} name={who} size={40} ring={tiers[card?.tier ?? "spark"].color} enlargeable />
         <Text style={[styles.name, styles.whoText]}>
           {who}
           {r.nova_city ? ` · ${r.nova_city}` : ""}

@@ -4,8 +4,8 @@
 
 export const colors = {
   background: "#000000", // behind the wallpaper
-  surface: "rgba(28, 31, 33, 0.82)", // cards: dark charcoal, slightly see-through
-  surfaceRaised: "rgba(54, 58, 61, 0.88)", // text boxes and chips sitting on a card
+  surface: "#1C1F21", // cards: solid dark charcoal
+  surfaceRaised: "#2C3033", // text boxes and chips sitting on a card
   skeleton: "rgba(255, 255, 255, 0.10)", // the shapes shown while loading
   border: "rgba(255, 255, 255, 0.10)",
   borderStrong: "rgba(255, 255, 255, 0.24)",
@@ -17,8 +17,28 @@ export const colors = {
   accent: "#B8E3E9", // buttons and highlights
   onAccent: "#000000", // text and icons placed on top of the accent
   danger: "#FF8A80", // errors only
-  dangerBg: "rgba(60, 20, 18, 0.88)",
+  dangerBg: "#3C1412",
+  tabBar: "#111314", // the floating bottom bar
+  scrim: "rgba(0, 0, 0, 0.6)", // dark layer behind a sheet or over a banner
+  scrimStrong: "rgba(0, 0, 0, 0.92)", // dark layer behind a full-size picture
+  chipText: "#D9DDDF", // text inside small info chips
 };
+
+// Shadows are written as boxShadow strings, never the old shadow and elevation props.
+export const shadows = {
+  floating: "0 4px 12px rgba(0, 0, 0, 0.5)",
+};
+
+// The recognisable colour of each service, used for its little logo tile.
+export const serviceColors = {
+  snapchat: { bg: "#FFFC00", fg: "#000000" },
+  whatsapp: { bg: "#25D366", fg: "#FFFFFF" },
+  instagram: { bg: "#E1306C", fg: "#FFFFFF" },
+  tiktok: { bg: "#000000", fg: "#FFFFFF", edge: "#25F4EE" },
+  x: { bg: "#000000", fg: "#FFFFFF", edge: "#6B7075" },
+  facebook: { bg: "#1877F2", fg: "#FFFFFF" },
+  bundle: { bg: "#B8E3E9", fg: "#000000" },
+} as const;
 
 // Day 9e: meaning colours. No green, no confetti, red only for errors.
 // Colour is never the only signal: every coloured thing also has words.

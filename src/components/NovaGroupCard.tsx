@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
+import { InfoChip } from "@/components/InfoChip";
+import { ServiceTile } from "@/components/ServiceTile";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FormMessage } from "@/components/FormMessage";
@@ -11,7 +13,7 @@ import { CATEGORIES } from "@/lib/businessProfile";
 import { NovaGroup, joinGroup, leaveGroup, timeLeft } from "@/lib/groups";
 import { platformLabel } from "@/lib/novaProfile";
 import { pictureUrl } from "@/lib/pictures";
-import { COMMISSION_PERCENT, durationLabel, novaRate } from "@/lib/pricing";
+import { durationLabel, novaRate } from "@/lib/pricing";
 import { shortNumber } from "@/lib/validation";
 import { categoryColors, colors, gold, spacing, statusColors, typography } from "@/theme";
 
@@ -40,6 +42,11 @@ export function NovaGroupCard({ g, onChanged }: Props) {
 
   const category = CATEGORIES.find((c) => c.id === g.business_category);
 
+  const shortTag =
+    g.status === "cancelled" ? "CANCELLED" : g.status === "closed" ? (g.joined ? "JOINED" : "CLOSED") : g.joined ? "JOINED" : "GROUP";
+  const hoursLeft = g.join_deadline ? Math.floor((new Date(g.join_deadline).getTime() - Date.now()) / 3600000) : -1;
+  const daysLeft = g.status !== "open" || hoursLeft < 0 ? "" : hoursLeft < 24 ? `${Math.max(hoursLeft, 1)}h` : `${Math.floor(hoursLeft / 24)}d`;
+
   return (
     <Card style={styles.card}>
       <Pressable
@@ -48,16 +55,32 @@ export function NovaGroupCard({ g, onChanged }: Props) {
         accessibilityLabel={`${g.title}, ${g.business_name}, GHS ${novaRate(g.rate_ghs)} per lumen. ${open ? "Hide" : "Show"} details`}
         style={styles.head}
       >
-        <Text style={[styles.tag, { color: tagColor }]}>{tagText}</Text>
-        <Text style={styles.bigTitle}>{g.title}</Text>
-        {!!g.business_name && (
-          <View style={styles.biz}>
-            <Avatar uri={pictureUrl(g.business_avatar)} name={g.business_name} size={30} ring={categoryColors[g.business_category]} />
-            <Text style={styles.bigBiz}>{g.business_name}</Text>
+        <View style={styles.headTop}>
+          <ServiceTile id={g.platform} label={platformLabel(g.platform)} />
+          <View style={styles.flex}>
+            <Text style={styles.bigTitle} numberOfLines={2}>{g.title}</Text>
+            {!!g.business_name && (
+              <View style={styles.biz}>
+                <Avatar uri={pictureUrl(g.business_avatar)} name={g.business_name} size={22} ring={categoryColors[g.business_category]} enlargeable />
+                <Text style={styles.bigBiz} numberOfLines={1}>{g.business_name}</Text>
+              </View>
+            )}
           </View>
-        )}
-        <Text style={styles.bigPrice}>GHS {novaRate(g.rate_ghs)} / lumen</Text>
-        <Text style={styles.tap}>{open ? "Hide details" : "Tap to see the details"}</Text>
+          <View style={[styles.tagChip, { backgroundColor: tagColor }]}>
+            <Text style={styles.tagText}>{shortTag}</Text>
+          </View>
+        </View>
+        <View style={styles.priceRow}>
+          <Text style={styles.bigPrice}>
+            ₵{shortNumber(novaRate(g.rate_ghs))}
+            <Text style={styles.perLumen}> /lumen</Text>
+          </Text>
+          <View style={styles.chips}>
+            <InfoChip icon="people-outline" text={`${g.joined_count}/${g.max_novas}`} />
+            <InfoChip icon="location-outline" text={g.city || "Ghana"} />
+            {!!daysLeft && <InfoChip icon="time-outline" text={daysLeft} />}
+          </View>
+        </View>
       </Pressable>
       {open && (
         <View style={styles.details}>
@@ -91,7 +114,7 @@ export function NovaGroupCard({ g, onChanged }: Props) {
             {g.joined ? "You will earn about" : "You would earn about"}: GHS {g.est_share.toLocaleString("en-GH")}
           </Text>
           <Text style={styles.meta}>
-            Based on your {shortNumber(g.my_views ?? 0)} views per post at GHS {g.rate_ghs} per lumen, after Aba keeps {COMMISSION_PERCENT}%. The price is fixed, so it does not change as others join. If the campaign is nearly full, only the reach still needed is counted.
+            Based on your {shortNumber(g.my_views ?? 0)} views per post. The price is fixed, so it does not change as others join. If the campaign is nearly full, only the reach still needed is counted.
           </Text>
         </>
       )}
@@ -122,16 +145,17 @@ export function NovaGroupCard({ g, onChanged }: Props) {
 const styles = StyleSheet.create({
   head: { gap: spacing.xs },
   details: { gap: spacing.xs, marginTop: spacing.sm },
-  tag: { ...typography.caption, fontWeight: "700", letterSpacing: 1 },
-  bigTitle: { fontSize: 26, lineHeight: 31, fontWeight: "800", color: colors.text },
-  bigBiz: { fontSize: 17, fontWeight: "700", color: colors.text, flex: 1 },
-  bigPrice: { fontSize: 30, fontWeight: "800", color: gold, marginTop: spacing.xs },
-  tap: { ...typography.caption, color: colors.textMuted },
+  headTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  bigTitle: { fontSize: 19, lineHeight: 23, fontWeight: "700", color: colors.text },
+  bigBiz: { fontSize: 14, fontWeight: "600", color: colors.textMuted, flex: 1 },
+  tagChip: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, alignSelf: "flex-start" },
+  tagText: { fontSize: 11, fontWeight: "800", letterSpacing: 1, color: colors.onAccent },
+  priceRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.sm, gap: spacing.sm },
+  bigPrice: { fontSize: 38, lineHeight: 44, fontWeight: "800", color: gold, fontVariant: ["tabular-nums"] },
+  perLumen: { fontSize: 15, fontWeight: "600", color: colors.textMuted },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", flexShrink: 1 },
   flex: { flex: 1 },
   card: { gap: spacing.xs },
-  top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  title: { ...typography.label, color: colors.text },
-  gold: { ...typography.heading, color: gold },
   meta: { ...typography.caption, color: colors.textMuted },
   body: { ...typography.body, color: colors.text },
   biz: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

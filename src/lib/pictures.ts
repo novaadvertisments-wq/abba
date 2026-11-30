@@ -3,6 +3,7 @@
 import * as ImagePicker from "expo-image-picker";
 
 import { supabase } from "./supabase";
+import { readPickedBytes } from "./verification";
 
 export type PictureKind = "avatar" | "banner";
 
@@ -49,7 +50,11 @@ export async function chooseAndUpload(
     if (picked.canceled || !picked.assets?.[0]) return { ok: true, changed: false };
     const asset = picked.assets[0];
 
-    const buffer = await (await fetch(asset.uri)).arrayBuffer();
+    // Some phones hand back an empty file the first way, so this tries two ways (the cause of a black picture).
+    const buffer = await readPickedBytes(asset.uri);
+    if (buffer.byteLength < 1024) {
+      return { ok: false, message: "The phone gave us an empty picture. Please try choosing it again." };
+    }
     if (buffer.byteLength > MAX_BYTES) {
       return { ok: false, message: "That photo is too big. Choose one under 5 MB." };
     }

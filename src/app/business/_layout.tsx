@@ -59,6 +59,7 @@ export default function BusinessLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="reports" options={{ href: null }} />
     </Tabs>
   );
 }

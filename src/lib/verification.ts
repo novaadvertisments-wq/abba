@@ -8,16 +8,17 @@ import { supabase } from "./supabase";
 
 const MAX_SHOT_BYTES = 5 * 1024 * 1024; // 5 MB, the same limit the bucket enforces
 
-export type ShotKind = "poster_views" | "story_views" | "profile";
+export type ShotKind = "poster_views" | "story_views" | "profile" | "poster_post";
 
 export const SHOT_KINDS: { id: ShotKind; label: string; help: string }[] = [
+  { id: "poster_post", label: "Poster post", help: "A screenshot of the ABBA poster post, opened on its own page, at least 24 hours after you posted it." },
   { id: "poster_views", label: "Poster views", help: "A screenshot of who viewed the poster, taken a few hours after posting and before it disappears." },
   { id: "profile", label: "My profile", help: "A screenshot of your profile page, showing your name, your followers and the views on your recent posts. Send it before you post the ABBA poster." },
-  { id: "story_views", label: "My own post", help: "A screenshot of the views on one of your own recent posts or stories." },
+  { id: "story_views", label: "My own story", help: "A screenshot of the views on your own recent story, which has been up for at least 23 hours." },
 ];
 
 // Where a Nova is in the reach check for one account.
-export type CheckState = "round1_start" | "round1" | "wait2" | "ready2" | "round2" | "review";
+export type CheckState = "round1_start" | "round1" | "ready2" | "round2" | "review";
 
 export type Check = {
   account_id: string;
@@ -36,7 +37,7 @@ export type Check = {
 };
 
 // What the Nova may see about a screenshot: only an outcome, never the reasons.
-export type Outcome = "checking" | "accepted" | "retry" | "review" | "foul";
+export type Outcome = "checking" | "accepted" | "retry" | "review" | "foul" | "early";
 export type Shot = { id: string; kind: ShotKind; created_at: string; outcome: Outcome; note?: string | null };
 
 // Where one box (poster views, or my own post) stands: what can be sent now.
@@ -47,6 +48,7 @@ export const OUTCOME_TEXT: Record<Outcome, string> = {
   checking: "Checking",
   accepted: "Accepted",
   retry: "Send another",
+  early: "Too early, come back later",
   review: "A person will check it",
   foul: "Flagged for suspected foul play",
 };
@@ -128,7 +130,7 @@ export function fingerprint(bytes: Uint8Array): string {
 
 // Reads the chosen picture. Some phones hand over gallery pictures in a way the first method reads as empty,
 // so a second method is tried and the bigger result is used.
-async function readPickedBytes(uri: string): Promise<ArrayBuffer> {
+export async function readPickedBytes(uri: string): Promise<ArrayBuffer> {
   let best: ArrayBuffer = new ArrayBuffer(0);
   try {
     const first = await (await fetch(uri)).arrayBuffer();
@@ -297,4 +299,91 @@ export const FLAG_TEXT: Record<string, string> = {
   handle_not_seen: "No handle could be seen",
   followers_unreadable: "The followers could not be read",
   no_posts_read: "No post views could be read",
+  ai_suspected_live: "The AI thinks the poster screenshot may be AI-made or fake",
+  ai_suspected_views: "The AI thinks the poster views screen may be AI-made or fake",
+  ai_suspected_story: "The AI thinks the screen of the Nova's own post may be AI-made or fake",
+  ai_suspected_profile: "The AI thinks the profile screen may be AI-made or fake",
 };
+
+
+// ---- Day 20: notices, early re-check requests, and the reviewers' re-check queue ----
+
+export type Notice = {
+  id: string;
+  kind: "warning" | "dropped" | "fake" | "recheck_approved" | "recheck_declined";
+  message: string;
+  service: string;
+  handle: string;
+  created_at: string;
+};
+
+export async function loadNotices(): Promise<Notice[]> {
+  try {
+    const { data, error } = await supabase.rpc("my_notices");
+    return error ? [] : ((data ?? []) as Notice[]);
+  } catch {
+    return [];
+  }
+}
+
+export type Recheck = {
+  account_id: string;
+  status: "open" | "approved" | "declined";
+  reason: string;
+  review_note: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+export async function loadMyRechecks(): Promise<Recheck[]> {
+  try {
+    const { data, error } = await supabase.rpc("my_reverify");
+    return error ? [] : ((data ?? []) as Recheck[]);
+  } catch {
+    return [];
+  }
+}
+
+export async function askRecheck(accountId: string, reason: string): Promise<{ ok: true } | Failure> {
+  try {
+    const { error } = await supabase.rpc("request_reverify", { p_account: accountId, p_reason: reason.trim() });
+    if (error) return fromError(error);
+    return { ok: true };
+  } catch {
+    return FAIL;
+  }
+}
+
+export type RecheckItem = {
+  id: string;
+  created_at: string;
+  reason: string;
+  service: string;
+  handle: string;
+  followers: number;
+  avg_views: number;
+  nova_name: string | null;
+  lumens: number;
+  verified: boolean;
+  flags: number;
+};
+
+export async function loadRecheckQueue(): Promise<{ ok: true; items: RecheckItem[] } | Failure> {
+  try {
+    const { data, error } = await supabase.rpc("review_reverify_queue");
+    if (error) return fromError(error);
+    return { ok: true, items: (data ?? []) as RecheckItem[] };
+  } catch {
+    return FAIL;
+  }
+}
+
+export async function decideRecheck(id: string, decision: "approve" | "decline", note: string): Promise<{ ok: true } | Failure> {
+  try {
+    const { error } = await supabase.rpc("review_reverify_decide", { p_id: id, p_decision: decision, p_note: note });
+    if (error) return fromError(error);
+    return { ok: true };
+  } catch {
+    return FAIL;
+  }
+}

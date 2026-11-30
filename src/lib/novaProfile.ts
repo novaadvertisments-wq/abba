@@ -26,7 +26,7 @@ export const PLATFORMS: {
   label: string;
   kind: ServiceKind;
   base: string; // the platform itself, for the poster and the screenshot check
-  groupOk: boolean; // may be used in group campaigns (stories and status only, for now)
+  groupOk: boolean; // may be used in group campaigns (every service except demonstrative ads)
   comingSoon?: boolean;
   followersLabel: string;
   handleLabel: string;
@@ -34,13 +34,12 @@ export const PLATFORMS: {
 }[] = [
   { id: "snapchat", label: "Snapchat Stories", kind: "story", base: "snapchat", groupOk: true, followersLabel: "Followers", handleLabel: "Snapchat username", viewsLabel: "Average story views" },
   { id: "instagram", label: "Instagram Stories", kind: "story", base: "instagram", groupOk: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average story views" },
-  { id: "instagram_post", label: "Instagram Posts", kind: "post", base: "instagram", groupOk: false, comingSoon: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views on recent posts" },
+  { id: "instagram_post", label: "Instagram Posts", kind: "post", base: "instagram", groupOk: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views on recent posts" },
   { id: "whatsapp", label: "WhatsApp Status", kind: "story", base: "whatsapp", groupOk: true, followersLabel: "Contacts who see your status", handleLabel: "WhatsApp number", viewsLabel: "Average status views" },
-  { id: "tiktok", label: "TikTok Posts", kind: "post", base: "tiktok", groupOk: false, followersLabel: "Followers", handleLabel: "TikTok handle", viewsLabel: "Average views on recent posts" },
-  { id: "x", label: "X Posts", kind: "post", base: "x", groupOk: false, followersLabel: "Followers", handleLabel: "X handle", viewsLabel: "Average views on recent posts" },
-  { id: "facebook", label: "Facebook Stories", kind: "story", base: "facebook", groupOk: true, followersLabel: "Followers", handleLabel: "Page or profile name", viewsLabel: "Average story views" },
-  { id: "instagram_demo", label: "Instagram Demonstrative Ads", kind: "demo", base: "instagram", groupOk: false, comingSoon: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views" },
-  { id: "tiktok_demo", label: "TikTok Demonstrative Ads", kind: "demo", base: "tiktok", groupOk: false, comingSoon: true, followersLabel: "Followers", handleLabel: "TikTok handle", viewsLabel: "Average views" },
+  { id: "tiktok", label: "TikTok Posts", kind: "post", base: "tiktok", groupOk: true, followersLabel: "Followers", handleLabel: "TikTok handle", viewsLabel: "Average views on recent posts" },
+  { id: "x", label: "X Posts", kind: "post", base: "x", groupOk: true, followersLabel: "Followers", handleLabel: "X handle", viewsLabel: "Average views on recent posts" },
+  { id: "instagram_demo", label: "Instagram Demonstrative Ads", kind: "demo", base: "instagram", groupOk: false, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views" },
+  { id: "tiktok_demo", label: "TikTok Demonstrative Ads", kind: "demo", base: "tiktok", groupOk: false, followersLabel: "Followers", handleLabel: "TikTok handle", viewsLabel: "Average views" },
 ];
 
 const BASE_NAMES: Record<string, string> = {

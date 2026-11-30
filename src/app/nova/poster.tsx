@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { QrCode } from "@/components/QrCode";
 import { posterDate } from "@/lib/posterDates";
 import { colors, posterTemplate, radius, spacing, typography } from "@/theme";
 
@@ -32,12 +33,17 @@ export default function PosterScreen() {
       <View style={styles.fill}>
         <Image source={posterTemplate} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} accessibilityElementsHidden />
         <View style={styles.strip}>
-          <Text style={styles.code}>{code}</Text>
-          <Text style={styles.small}>
-            @{handle.replace(/^@/, "")} · {platform}
-            {issued ? ` · ${posterDate(issued)}` : ""}
-          </Text>
-          <Text style={styles.credit}>Photo: Kojooooooo / Pixabay</Text>
+          <View style={styles.stripRow}>
+            <View style={styles.stripText}>
+              <Text style={styles.code}>{code}</Text>
+              <Text style={styles.small}>
+                @{handle.replace(/^@/, "")} · {platform}
+                {issued ? ` · ${posterDate(issued)}` : ""}
+              </Text>
+              <Text style={styles.credit}>Photo: Kojooooooo / Pixabay</Text>
+            </View>
+            {code ? <QrCode value={`ABBA:${code}`} size={84} /> : null}
+          </View>
         </View>
         {showButtons && (
           <SafeAreaView style={styles.controls} edges={["top"]} pointerEvents="box-none">
@@ -63,9 +69,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    alignItems: "center",
-    gap: 2,
+    paddingHorizontal: spacing.md,
   },
+  stripRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
+  stripText: { alignItems: "center", gap: 2 },
   code: { fontSize: 15, fontWeight: "800", color: colors.accent, letterSpacing: 2 },
   small: { fontSize: 11, color: colors.text },
   credit: { fontSize: 10, color: "rgba(255,255,255,0.75)" },

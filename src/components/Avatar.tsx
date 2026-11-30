@@ -1,4 +1,7 @@
-import { Image, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+
+import { PictureViewer } from "@/components/PictureViewer";
 
 import { colors, typography } from "@/theme";
 
@@ -18,13 +21,19 @@ type Props = {
   size?: number;
   // The colour of the ring: a Nova's tier colour or a business's category colour.
   ring?: string;
+  // When true, tapping the picture opens a big view of it (for pictures of other people).
+  enlargeable?: boolean;
+  subtitle?: string;
 };
 
 // A round picture, or a coloured circle with the first letter when there is none.
-export function Avatar({ uri, name, size = 44, ring }: Props) {
+export function Avatar({ uri, name, size = 44, ring, enlargeable, subtitle }: Props) {
+  const [failed, setFailed] = useState(false);
+  const [big, setBig] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
   const ringWidth = ring ? 3 : 0;
   const inner = size - ringWidth * 2;
-  return (
+  const picture = (
     <View
       style={[
         styles.outer,
@@ -32,14 +41,23 @@ export function Avatar({ uri, name, size = 44, ring }: Props) {
       ]}
       accessibilityLabel={`${name || "Profile"} picture`}
     >
-      {uri ? (
-        <Image source={{ uri }} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
+      {uri && !failed ? (
+        <Image source={{ uri }} onError={() => setFailed(true)} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
       ) : (
         <View style={[styles.fallback, { width: inner, height: inner, borderRadius: inner / 2, backgroundColor: pick(name || "?") }]}>
           <Text style={[styles.letter, { fontSize: Math.max(12, inner * 0.42) }]}>{(name || "?").trim().charAt(0).toUpperCase()}</Text>
         </View>
       )}
     </View>
+  );
+  if (!enlargeable) return picture;
+  return (
+    <>
+      <Pressable onPress={() => setBig(true)} accessibilityRole="button" accessibilityLabel={`Show ${name || "profile"} picture bigger`}>
+        {picture}
+      </Pressable>
+      <PictureViewer visible={big} onClose={() => setBig(false)} uri={uri && !failed ? uri : ""} name={name} subtitle={subtitle} ring={ring} />
+    </>
   );
 }
 

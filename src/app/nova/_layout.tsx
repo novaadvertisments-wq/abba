@@ -59,6 +59,7 @@ export default function NovaLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="earnings" options={{ href: null }} />
     </Tabs>
   );
 }

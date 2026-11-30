@@ -15,7 +15,7 @@ export function FormMessage({ message, tone = "error" }: Props) {
   const isError = tone === "error";
   return (
     <View style={[styles.box, isError ? styles.errorBox : styles.infoBox]}>
-      <Text style={[styles.text, { color: isError ? colors.danger : colors.text }]}>
+      <Text selectable style={[styles.text, { color: isError ? colors.danger : colors.text }]}>
         {message}
       </Text>
     </View>
