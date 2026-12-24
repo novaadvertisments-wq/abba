@@ -1,0 +1,15 @@
+# GitHub Dependabot: opens a pull request when a package we use has a known security problem or a new version.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      expo-sdk:
+        patterns: ["expo*", "react-native*", "@expo/*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

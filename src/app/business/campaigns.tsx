@@ -1,13 +1,19 @@
 import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
+
+import { AlertsBanner } from "@/components/AlertsBanner";
+import { BusinessMoney } from "@/components/BusinessMoney";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { TermsGate } from "@/components/TermsGate";
 import { DealFilesEditor } from "@/components/DealFilesEditor";
+import { PreviewEditor } from "@/components/PreviewEditor";
 import { FormMessage } from "@/components/FormMessage";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -64,6 +70,9 @@ export default function BusinessCampaigns() {
           <Text style={styles.hint}>
             Your group campaigns: one budget shared by many Novas. Post one from the Post tab.
           </Text>
+          <AlertsBanner />
+          <TermsGate />
+          <BusinessMoney only="group" />
           {loading ? (
             <View style={styles.gap} accessibilityLabel="Loading your campaigns">
               <SkeletonCard lines={3} />
@@ -156,7 +165,7 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
         <View style={[styles.barFill, { width: `${Math.min(100, Math.round((g.total_views / Math.max(1, g.target_lumens * 1000)) * 100))}%` }]} />
       </View>
       <Text style={styles.meta}>
-        {g.joined_count} of {g.max_novas} Novas joined · {shortNumber(g.total_views)} of {shortNumber(g.target_lumens * 1000)} views per post
+        {g.status === "open" ? `${g.joined_count} Novas interested so far` : `${g.joined_count} of ${g.max_novas} Novas joined`} · {shortNumber(g.total_views)} of {shortNumber(g.target_lumens * 1000)} views per post
       </Text>
       <Text style={styles.meta}>
         Fixed rate GHS {g.rate_ghs} per lumen. You pay only for the reach delivered, at most GHS {g.total_budget_ghs.toLocaleString("en-GH")}.
@@ -185,6 +194,9 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
         </Text>
       )}
 
+      {g.status === "closed" && g.joined_count > 0 && (
+        <Button title="Results and work again" variant="secondary" onPress={() => router.push({ pathname: "/business/wrapup", params: { kind: "group", id: g.id } })} />
+      )}
       {g.status !== "open" && <Button title="Run again" variant="secondary" onPress={runAgain} />}
       {g.joined_count > 0 && (
         <Text style={styles.link} onPress={toggle}>
@@ -225,6 +237,7 @@ function GroupCard({ g, onChanged }: { g: BusinessGroup; onChanged: () => void }
             Close joining now
           </Text>
         ))}
+      {g.status !== "cancelled" && <PreviewEditor target={{ groupId: g.id }} />}
       {g.status !== "cancelled" && <DealFilesEditor target={{ groupId: g.id }} />}
       <FormMessage message={error} />
     </Card>

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },
   note: { ...typography.caption, color: colors.textMuted },
   backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: "flex-end" },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, gap: 4 },
+  sheet: { backgroundColor: colors.surfaceSolid, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, gap: 4 },
   sheetTitle: { ...typography.heading, color: colors.text, marginBottom: spacing.sm },
   sheetRow: { paddingVertical: 14 },
   sheetText: { ...typography.body, color: colors.text },

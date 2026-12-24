@@ -8,11 +8,13 @@ import { supabase } from "./supabase";
 
 const MAX_SHOT_BYTES = 5 * 1024 * 1024; // 5 MB, the same limit the bucket enforces
 
-export type ShotKind = "poster_views" | "story_views" | "profile" | "poster_post";
+export type ShotKind = "poster_views" | "story_views" | "profile" | "poster_post" | "dashboard" | "studio";
 
 export const SHOT_KINDS: { id: ShotKind; label: string; help: string }[] = [
   { id: "poster_post", label: "Poster post", help: "A screenshot of the ABBA poster post, opened on its own page, at least 24 hours after you posted it." },
   { id: "poster_views", label: "Poster views", help: "A screenshot of who viewed the poster, taken a few hours after posting and before it disappears." },
+  { id: "dashboard", label: "My dashboard", help: "A screenshot of your Instagram Professional Dashboard, Performance tab, All content, last 30 days, showing Views, Viewers and Views by content type." },
+  { id: "studio", label: "My TikTok Studio", help: "A screenshot of TikTok Studio, Analytics, Overview, for the last 28 days, showing Post views." },
   { id: "profile", label: "My profile", help: "A screenshot of your profile page, showing your name, your followers and the views on your recent posts. Send it before you post the ABBA poster." },
   { id: "story_views", label: "My own story", help: "A screenshot of the views on your own recent story, which has been up for at least 23 hours." },
 ];
@@ -288,21 +290,21 @@ export async function decideShot(
 
 // What a flag means, in plain words, for the reviewer.
 export const FLAG_TEXT: Record<string, string> = {
-  looks_edited: "The AI thinks the picture was edited",
+  looks_edited: "The automatic check thinks the picture was edited",
   code_of_another_nova: "The code belongs to another Nova",
   code_from_an_older_poster: "The code is from an older poster",
   views_far_above_declared: "The views are far above what the Nova declared",
   followers_far_from_declared: "The followers are far from what the Nova declared",
   views_sent_very_soon_after_poster: "Sent very soon after the poster",
-  ai_unavailable: "The AI could not read it",
+  ai_unavailable: "The automatic check could not read it",
   handle_mismatch: "The handle does not match the account",
   handle_not_seen: "No handle could be seen",
   followers_unreadable: "The followers could not be read",
   no_posts_read: "No post views could be read",
-  ai_suspected_live: "The AI thinks the poster screenshot may be AI-made or fake",
-  ai_suspected_views: "The AI thinks the poster views screen may be AI-made or fake",
-  ai_suspected_story: "The AI thinks the screen of the Nova's own post may be AI-made or fake",
-  ai_suspected_profile: "The AI thinks the profile screen may be AI-made or fake",
+  ai_suspected_live: "The automatic check thinks the poster screenshot may be generated or fake",
+  ai_suspected_views: "The automatic check thinks the poster views screen may be generated or fake",
+  ai_suspected_story: "The automatic check thinks the screen of the Nova's own post may be generated or fake",
+  ai_suspected_profile: "The automatic check thinks the profile screen may be generated or fake",
 };
 
 

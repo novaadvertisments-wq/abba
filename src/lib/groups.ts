@@ -1,4 +1,5 @@
 // Group campaigns: one budget, many Novas, shared by each Nova's views.
+import { setDealNiches } from "./niches";
 import { supabase } from "./supabase";
 
 export type GroupStatus = "open" | "closed" | "cancelled";
@@ -34,6 +35,7 @@ export type NovaGroup = Omit<BusinessGroup, "created_at" | "cost_ghs"> & {
   final_share: number | null;
   kept_for_micro: boolean;
   cap_views: number;
+  my_status?: "interested" | "selected" | "not_selected" | null; // Day 33: interest, then selection to fit the lumens
 };
 
 // Hand-off for "Run again" and templates: the Campaigns tab leaves a draft here and the Post tab picks it up.
@@ -59,6 +61,8 @@ export type NewGroup = {
   max_novas: number;
   platform: string;
   city: string;
+  radius_km?: number | null;
+  niches?: string[];
   min_views: number;
   join_days: number;
   duration_days: number;
@@ -96,9 +100,12 @@ export async function loadGroupMembers(id: string): Promise<{ ok: true; members:
 
 export async function createGroup(userId: string, g: NewGroup): Promise<{ ok: true; id?: string } | Failure> {
   try {
-    const { data, error } = await supabase.from("group_campaigns").insert({ business_id: userId, ...g }).select("id").single();
+    const { niches, ...row } = g;
+    const { data, error } = await supabase.from("group_campaigns").insert({ business_id: userId, ...row }).select("id").single();
     if (error) return error.code === "P0001" && error.message ? { ok: false, message: error.message } : FAIL;
-    return { ok: true, id: (data as { id?: string } | null)?.id };
+    const id = (data as { id?: string } | null)?.id;
+    await setDealNiches("group_campaigns", id, niches);
+    return { ok: true, id };
   } catch {
     return FAIL;
   }

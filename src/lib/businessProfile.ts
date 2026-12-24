@@ -16,7 +16,7 @@ export const CATEGORIES: { id: string; label: string }[] = [
 export type BusinessProfileData = {
   business_name: string;
   category: string;
-  city: string;
+  city: string; // read only: it is set from the phone's GPS, never typed
   area: string;
   description: string;
 };
@@ -50,7 +50,7 @@ export async function loadBusinessProfile(
 
 export async function saveBusinessProfile(
   userId: string,
-  d: BusinessProfileData,
+  d: Omit<BusinessProfileData, "city" | "area">,
 ): Promise<{ ok: true } | Failure> {
   try {
     const upd = await supabase

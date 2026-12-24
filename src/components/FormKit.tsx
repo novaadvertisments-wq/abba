@@ -1,7 +1,8 @@
 // Building blocks for the offer forms: header with a back button, a solid panel, headings, tiles, price adjuster.
 import { Ionicons } from "@expo/vector-icons";
-import { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ReactNode, createContext, useContext, useRef } from "react";
+import { LayoutChangeEvent, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { ServiceTile } from "@/components/ServiceTile";
 import { VIEWS_PER_LUMEN } from "@/lib/pricing";
@@ -19,9 +20,24 @@ export function FormHeader({ title, onBack }: { title: string; onBack: () => voi
   );
 }
 
-// Everything sits on one solid panel, on top of the background (nothing see-through).
-export function FormPanel({ children }: { children: ReactNode }) {
-  return <View style={styles.panel}>{children}</View>;
+// The screen's ScrollView hands us a way to scroll, so a form can jump to the first thing the person missed.
+export const FormScrollContext = createContext<{ scrollTo: (y: number) => void } | null>(null);
+
+// In a form: wrap each required field with {...mark("title")} on a View, then call goTo("title") when it is missing.
+export function useScrollToMissing() {
+  const ctx = useContext(FormScrollContext);
+  const panelY = useRef(0);
+  const ys = useRef<Record<string, number>>({});
+  return {
+    onPanelLayout: (e: LayoutChangeEvent) => { panelY.current = e.nativeEvent.layout.y; },
+    mark: (key: string) => ({ onLayout: (e: LayoutChangeEvent) => { ys.current[key] = e.nativeEvent.layout.y; } }),
+    goTo: (key: string) => ctx?.scrollTo(Math.max(0, panelY.current + (ys.current[key] ?? 0) - 24)),
+  };
+}
+
+// Everything sits on one see-through panel, so the wallpaper still shows around and through it.
+export function FormPanel({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
+  return <View style={styles.panel} onLayout={onLayout}>{children}</View>;
 }
 
 export const Heading = ({ children }: { children: ReactNode }) => <Text style={styles.heading}>{children}</Text>;
@@ -56,19 +72,25 @@ export function ServiceGrid({ ids, selected, onToggle, main }: { ids: string[]; 
   );
 }
 
-// "Lumens" tiles: the number big, the views underneath.
+// 1000 -> "1K", 1500 -> "1.5K", 1000000 -> "1M".
+export function viewsShort(n: number): string {
+  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1000) return `${+(n / 1000).toFixed(1)}K`;
+  return String(n);
+}
+
+// Reach tiles: "1K" big, "views" underneath.
 export function LumenTiles({ values, selected, onPick, label = "Lumens" }: { values: number[]; selected: number | null; onPick: (n: number) => void; label?: string }) {
   return (
     <View style={styles.lumenWrap}>
-      <Text style={styles.lumenLabel}>{label.toUpperCase()}</Text>
       <View style={styles.row}>
         {values.map((v) => {
           const on = v === selected;
           const views = v * VIEWS_PER_LUMEN;
           return (
             <Pressable key={v} onPress={() => onPick(v)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.lumen, on && styles.lumenOn]}>
-              <Text style={[styles.lumenNum, on && { color: colors.onAccent }]}>{v}</Text>
-              <Text style={[styles.lumenViews, on && { color: colors.onAccent }]}>{views >= 1000 ? `${views / 1000}K` : views} views</Text>
+              <Text style={[styles.lumenNum, on && { color: colors.onAccent }]}>{viewsShort(views)}</Text>
+              <Text style={[styles.lumenViews, on && { color: colors.onAccent }]}>views</Text>
             </Pressable>
           );
         })}
@@ -105,17 +127,17 @@ const styles = StyleSheet.create({
   heading: { ...typography.heading, color: colors.text, marginTop: spacing.sm },
   hint: { ...typography.caption, color: colors.textMuted, lineHeight: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  service: { width: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 10, padding: 10, minHeight: 62, borderRadius: radius.md + 4, borderCurve: "continuous", backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.surfaceRaised },
-  serviceOn: { borderColor: gold },
+  service: { width: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 10, padding: 10, minHeight: 60, borderRadius: radius.md + 4, borderCurve: "continuous", backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.surfaceRaised },
+  serviceOn: { borderColor: colors.accent, backgroundColor: colors.surface },
   serviceText: { ...typography.caption, color: colors.text, fontWeight: "600", flex: 1, lineHeight: 16 },
-  star: { position: "absolute", right: 8, top: 8, width: 22, height: 22, borderRadius: 7, backgroundColor: gold, alignItems: "center", justifyContent: "center" },
+  star: { position: "absolute", right: 8, top: 8, width: 22, height: 22, borderRadius: 7, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   lumenWrap: { gap: 8 },
   lumenLabel: { ...typography.caption, color: colors.textMuted, fontWeight: "700", letterSpacing: 1 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  lumen: { flexGrow: 1, minWidth: 64, alignItems: "center", paddingVertical: 10, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: colors.surfaceRaised },
-  lumenOn: { backgroundColor: gold },
-  lumenNum: { fontSize: 20, fontWeight: "800", color: colors.text },
-  lumenViews: { fontSize: 11, color: colors.textMuted },
+  lumen: { flexGrow: 1, minWidth: 62, alignItems: "center", paddingVertical: 10, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.border },
+  lumenOn: { backgroundColor: colors.accent, borderColor: colors.accent, boxShadow: `3px 3px 0 ${gold}` },
+  lumenNum: { fontSize: 22, fontWeight: "800", color: colors.text },
+  lumenViews: { fontSize: 12, color: colors.textMuted },
   priceBox: { alignItems: "center", gap: 10, backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderCurve: "continuous", padding: spacing.md },
   priceTop: { ...typography.caption, color: colors.textMuted },
   priceRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },

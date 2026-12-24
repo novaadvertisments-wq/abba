@@ -27,7 +27,7 @@ function friendly(message: string): string {
     return "Too many attempts. Please wait a few minutes and try again.";
   }
   if (text.includes("password")) {
-    return "That password is not accepted. Try a longer one.";
+    return "That password is not accepted. Use 8 or more characters with a capital letter, a small letter, a number and a symbol.";
   }
   return "Something went wrong. Please try again.";
 }

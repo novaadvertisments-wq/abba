@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { ServiceTile } from "@/components/ServiceTile";
@@ -17,8 +18,8 @@ const SHEET = [6900, 7800];
 const MAP = "#0F1A2B";
 const ROAD = "#1E3250";
 const ROAD2 = "#17263E";
-const SHEET_BG = "#17181B";
-const PANEL = "#222428";
+const SHEET_BG = "#17141F";
+const PANEL = "#26222F";
 
 const at = (ms: number) => ms / TOTAL;
 const native = Platform.OS !== "web";
@@ -120,21 +121,22 @@ const styles = StyleSheet.create({
   pill: { position: "absolute", top: 70, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: SHEET_BG, paddingVertical: 11, paddingHorizontal: 18, borderRadius: 999 },
   pillText: { ...typography.label, color: colors.text },
   pillDots: { color: colors.textMuted, letterSpacing: 2 },
-  ring: { position: "absolute", borderWidth: 2, borderColor: gold, backgroundColor: "rgba(246,201,69,0.12)" },
+  ring: { position: "absolute", borderWidth: 2, borderColor: gold, backgroundColor: "rgba(140,208,255,0.12)" },
   you: { position: "absolute", width: 26, height: 26, borderRadius: 13, backgroundColor: gold, borderWidth: 4, borderColor: "#fff" },
   rocket: { position: "absolute", width: 24, alignItems: "center" },
-  trail: { position: "absolute", top: 40, width: 4, height: 90, backgroundColor: "rgba(246,201,69,0.5)" },
+  trail: { position: "absolute", top: 40, width: 4, height: 90, backgroundColor: "rgba(140,208,255,0.5)" },
   body: { width: 24, height: 42, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: "#F3F1EA", alignItems: "center", paddingTop: 12 },
   window: { width: 10, height: 10, borderRadius: 5, backgroundColor: SHEET_BG, borderWidth: 2, borderColor: gold },
   flame: { width: 12, height: 18, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, backgroundColor: gold },
-  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: SHEET_BG, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.md + 4, paddingBottom: spacing.xl, gap: spacing.md },
+  // Sits above the floating tab bar (about 100 high) so both buttons stay visible and tappable.
+  sheet: { position: "absolute", left: 12, right: 12, bottom: 108, backgroundColor: SHEET_BG, borderRadius: 28, borderCurve: "continuous", padding: spacing.md + 4, gap: spacing.md },
   grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#3A3D44", alignSelf: "center", marginBottom: 4 },
   top: { flexDirection: "row", alignItems: "center", gap: 14 },
   title: { ...typography.heading, color: colors.text },
   sub: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
   price: { fontSize: 26, fontWeight: "800", color: gold },
   live: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: PANEL, borderRadius: radius.md + 4, padding: spacing.md },
-  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#4ADE80" },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
   liveTitle: { ...typography.heading, color: colors.text },
   liveSub: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
   buttons: { flexDirection: "row", gap: 10 },

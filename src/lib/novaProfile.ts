@@ -12,6 +12,7 @@ export type Platform =
   | "youtube"
   | "whatsapp"
   | "instagram_post"
+  | "instagram_reel"
   | "tiktok_demo"
   | "instagram_demo";
 
@@ -35,6 +36,7 @@ export const PLATFORMS: {
   { id: "snapchat", label: "Snapchat Stories", kind: "story", base: "snapchat", groupOk: true, followersLabel: "Followers", handleLabel: "Snapchat username", viewsLabel: "Average story views" },
   { id: "instagram", label: "Instagram Stories", kind: "story", base: "instagram", groupOk: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average story views" },
   { id: "instagram_post", label: "Instagram Posts", kind: "post", base: "instagram", groupOk: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views on recent posts" },
+  { id: "instagram_reel", label: "Instagram Reels", kind: "post", base: "instagram", groupOk: true, followersLabel: "Followers", handleLabel: "Instagram handle", viewsLabel: "Average views on recent Reels" },
   { id: "whatsapp", label: "WhatsApp Status", kind: "story", base: "whatsapp", groupOk: true, followersLabel: "Contacts who see your status", handleLabel: "WhatsApp number", viewsLabel: "Average status views" },
   { id: "tiktok", label: "TikTok Posts", kind: "post", base: "tiktok", groupOk: true, followersLabel: "Followers", handleLabel: "TikTok handle", viewsLabel: "Average views on recent posts" },
   { id: "x", label: "X Posts", kind: "post", base: "x", groupOk: true, followersLabel: "Followers", handleLabel: "X handle", viewsLabel: "Average views on recent posts" },

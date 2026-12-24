@@ -1,0 +1,25 @@
+name: security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # every Monday morning, so new problems in old packages are caught too
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exactly what package-lock.json says
+        run: npm ci
+      - name: ABBA security check (secrets, settings, packages)
+        run: node scripts/security-check.js
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Known problems in packages shipped inside the app
+        run: npm audit --omit=dev --audit-level=critical

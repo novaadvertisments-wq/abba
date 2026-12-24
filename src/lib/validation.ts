@@ -23,9 +23,24 @@ export function checkPhone(value: string): string {
   return "";
 }
 
-export function checkPassword(value: string): string {
+export const PASSWORD_RULES = "At least 8 characters, with a capital letter, a small letter, a number and a symbol (like ! ? # @).";
+
+// Passwords people choose most often. Refused even if they pass the other rules.
+const COMMON = ["password", "passw0rd", "qwerty", "letmein", "welcome", "admin", "iloveyou", "abc123", "123456", "111111", "ghana", "accra", "abba", "monkey", "dragon", "football"];
+
+export function checkPassword(value: string, email = ""): string {
   if (!value) return "Enter a password";
   if (value.length < 8) return "Use at least 8 characters";
+  if (value.length > 72) return "Use 72 characters or fewer";
+  if (!/[a-z]/.test(value)) return "Add a small letter";
+  if (!/[A-Z]/.test(value)) return "Add a capital letter";
+  if (!/\d/.test(value)) return "Add a number";
+  if (!/[^A-Za-z0-9]/.test(value)) return "Add a symbol, like ! ? # @";
+  const low = value.toLowerCase();
+  if (COMMON.some((w) => low.includes(w))) return "That is too easy to guess. Pick something less common";
+  if (/(.)\1{3,}/.test(value)) return "Do not repeat the same character many times";
+  const name = email.split("@")[0]?.toLowerCase() ?? "";
+  if (name.length >= 4 && low.includes(name)) return "Do not use your email name in your password";
   return "";
 }
 

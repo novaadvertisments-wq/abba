@@ -94,7 +94,7 @@ export function ScreenSkeleton() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top"]}>
       <View style={{ padding: spacing.lg, gap: spacing.md }}>
-        <Skeleton width="55%" height={32} rounded={radius.sm} style={{ marginTop: spacing.md }} />
+        <Skeleton width="55%" height={32} rounded={radius.sm} />
         <Skeleton width="35%" height={12} />
         <SkeletonCard lines={3} />
         <SkeletonCard lines={2} />

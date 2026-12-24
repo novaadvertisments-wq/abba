@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { AuthFooter, AuthScreen } from "@/components/AuthScreen";
 import { Button } from "@/components/Button";

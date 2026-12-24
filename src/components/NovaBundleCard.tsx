@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
+import { PreviewBox } from "@/components/PreviewBox";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FormMessage } from "@/components/FormMessage";
@@ -31,6 +33,7 @@ export function NovaBundleCard({ b, onChanged }: { b: NovaBundle; onChanged: () 
       <Text style={styles.title}>{b.title}</Text>
       <Text style={styles.meta}>{b.business_name || "A business"} · {platformLabel(b.service)}{b.city ? ` · ${b.city}` : ""}</Text>
       {!!b.description && <Text style={styles.body}>{b.description}</Text>}
+      <PreviewBox target={{ bundleId: b.bundle_id }} />
       <Text style={styles.price}>{ghs(b.earn_pesewas)}</Text>
       <Text style={styles.meta}>For about {viewsText(b.my_views)} views · stays up {durationLabel(b.duration_days)} · post within {b.post_within_days} days</Text>
       {s === null && open && <Text style={styles.meta}>{closesText(b.closes_at)}</Text>}

@@ -1,10 +1,13 @@
 import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { ReverifyBanner } from "@/components/ReverifyBanner";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/Card";
+import { TermsGate } from "@/components/TermsGate";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { NovaGroupCard } from "@/components/NovaGroupCard";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -40,6 +43,8 @@ export default function NovaCampaigns() {
     <GraffitiBackground variant="campaigns" strength={1}>
       <SafeAreaView style={styles.screen} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <TermsGate />
+          <ReverifyBanner />
           <Text style={styles.title}>Campaigns</Text>
           <Text style={styles.hint}>Deals you agreed and group campaigns you joined.</Text>
           {loading ? (

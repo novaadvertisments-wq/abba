@@ -32,6 +32,15 @@ export default function NovaLayout() {
         }}
       />
       <Tabs.Screen
+        name="deals"
+        options={{
+          title: "Deals",
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="checkmark-done-outline" size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="campaigns"
         options={{
           title: "Campaigns",

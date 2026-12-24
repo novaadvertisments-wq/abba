@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { FormMessage } from "@/components/FormMessage";
 import { chooseAndUploadFile, fileLink, removeFile } from "@/lib/dealFiles";

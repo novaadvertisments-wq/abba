@@ -2,12 +2,21 @@ import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AlertsBanner } from "@/components/AlertsBanner";
+import { BusinessMoney } from "@/components/BusinessMoney";
+import { BusinessAmbassadors } from "@/components/BusinessAmbassadors";
+import { BusinessBundles } from "@/components/BusinessBundles";
+import { Chip } from "@/components/Chip";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { TermsGate } from "@/components/TermsGate";
 import { EditOfferBox } from "@/components/EditOfferBox";
+import { PreviewEditor } from "@/components/PreviewEditor";
+import { CancelDealButton } from "@/components/CancelDealButton";
 import { FormMessage } from "@/components/FormMessage";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { ResponseRow } from "@/components/ResponseRow";
@@ -29,6 +38,7 @@ import { colors, gold, spacing, textOnArt, typography } from "@/theme";
 // The Offers tab: every offer you posted, the Novas who answered, and the deals you agreed.
 export default function BusinessOffers() {
   const router = useRouter();
+  const [filter, setFilter] = useState<"all" | "single" | "bundle" | "ambassador">("all");
   const [editing, setEditing] = useState("");
   const [chatOpen, setChatOpen] = useState("");
   const { profile } = useAuth();
@@ -99,10 +109,19 @@ export default function BusinessOffers() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>Offers</Text>
           <Text style={styles.hint}>
-            Your offers, the Novas who answered, and the deals you agreed.
-            {agreed > 0 ? ` ${agreed} ${agreed === 1 ? "deal" : "deals"} agreed so far.` : ""}
+            Everything you posted.{agreed > 0 ? ` ${agreed} ${agreed === 1 ? "deal" : "deals"} agreed so far.` : ""}
           </Text>
-          {loading ? (
+          <View style={styles.filters}>
+            {([["all", "All"], ["single", "Single"], ["bundle", "Bundles"], ["ambassador", "Ambassador"]] as const).map(([k, l]) => (
+              <Chip key={k} label={l} selected={filter === k} onPress={() => setFilter(k)} />
+            ))}
+          </View>
+          <AlertsBanner />
+          <TermsGate />
+          <BusinessMoney only="single" />
+          {(filter === "all" || filter === "ambassador") && <BusinessAmbassadors hideHeading />}
+          {(filter === "all" || filter === "bundle") && <BusinessBundles hideHeading />}
+          {filter === "bundle" || filter === "ambassador" ? null : loading ? (
             <View style={styles.gap} accessibilityLabel="Loading your offers">
               <SkeletonCard lines={2} />
               <SkeletonCard lines={2} />
@@ -144,6 +163,7 @@ export default function BusinessOffers() {
                     Edit title and details
                   </Text>
                 )}
+                {o.status === "open" && <PreviewEditor target={{ offerId: o.id }} />}
                 {editing === o.id && (
                   <EditOfferBox id={o.id} title={o.title} description={o.description} onDone={() => { setEditing(""); refresh(); }} />
                 )}
@@ -169,6 +189,10 @@ export default function BusinessOffers() {
                           onPress={() => { setPendingOffer(o); setPendingInvite({ novaId: r.nova_id, name: r.nova_name }); router.push("/business/find"); }}
                         />
                       )}
+                      {r.status === "agreed" && (
+                        <Button title="Results and work again" variant="secondary" onPress={() => router.push({ pathname: "/business/wrapup", params: { kind: "single", id: r.negotiation_id } })} />
+                      )}
+                      {r.status === "agreed" && <CancelDealButton asBusiness negotiationId={r.negotiation_id} onDone={refresh} />}
                       {r.status === "agreed" && <RateDeal offerId={o.id} novaId={r.nova_id} asBusiness who="this Nova" />}
                       {r.status === "agreed" && (
                         chatOpen === r.negotiation_id ? (
@@ -196,6 +220,7 @@ const styles = StyleSheet.create({
   hint: { ...textOnArt, ...typography.caption, color: colors.textMuted, lineHeight: 18 },
   body: { ...typography.body, color: colors.textMuted },
   gap: { gap: spacing.sm },
+  filters: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   offer: { gap: spacing.xs },
   offerTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   offerTitle: { ...typography.label, color: colors.text },

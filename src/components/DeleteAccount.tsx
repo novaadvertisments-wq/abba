@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { Alert, StyleSheet } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { FormMessage } from "@/components/FormMessage";
 import { logOut } from "@/lib/authActions";

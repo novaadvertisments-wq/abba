@@ -2,7 +2,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/Card";
@@ -79,6 +80,42 @@ export default function AdminDashboard() {
                 <Text style={styles.inboxSub}>
                   {waiting === null ? "Open the inbox" : `${waiting.shots} waiting · ${waiting.rechecks} re-check ${waiting.rechecks === 1 ? "request" : "requests"}`}
                 </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color={colors.onAccent} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push("/admin-money")} accessibilityRole="button" style={({ pressed }) => [styles.inbox, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="cash-outline" size={28} color={colors.onAccent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inboxTitle}>Money desk</Text>
+                <Text style={styles.inboxSub}>Who to pay, refunds, and what is left for ABBA</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color={colors.onAccent} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push("/admin-terms")} accessibilityRole="button" style={({ pressed }) => [styles.inbox, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="document-text-outline" size={28} color={colors.onAccent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inboxTitle}>How payments work</Text>
+                <Text style={styles.inboxSub}>The wording people agree to, and who agreed</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color={colors.onAccent} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push("/admin-hidden")} accessibilityRole="button" style={({ pressed }) => [styles.inbox, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="eye-off-outline" size={28} color={colors.onAccent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inboxTitle}>Quietly hidden</Text>
+                <Text style={styles.inboxSub}>Businesses whose deals vanish after a chat</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color={colors.onAccent} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push("/admin-watch")} accessibilityRole="button" style={({ pressed }) => [styles.inbox, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="search-outline" size={28} color={colors.onAccent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inboxTitle}>Watch list</Text>
+                <Text style={styles.inboxSub}>Shared numbers and accounts, and who cancels a lot</Text>
               </View>
               <Ionicons name="chevron-forward" size={22} color={colors.onAccent} />
             </Pressable>

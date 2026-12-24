@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Avatar } from "@/components/Avatar";
 import { InfoChip } from "@/components/InfoChip";
 import { ServiceTile } from "@/components/ServiceTile";
+import { PreviewBox } from "@/components/PreviewBox";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FormMessage } from "@/components/FormMessage";
@@ -36,14 +38,14 @@ export function NovaGroupCard({ g, onChanged }: Props) {
 
   const [tagText, tagColor] =
     g.status === "cancelled" ? ["CANCELLED", colors.textMuted]
-    : g.status === "closed" ? [g.joined ? "YOU JOINED, CLOSED" : "CLOSED", colors.textMuted]
-    : g.joined ? ["YOU JOINED", statusColors.agreed]
+    : g.status === "closed" ? [g.my_status === "selected" ? "YOU ARE IN" : g.my_status === "not_selected" ? "NOT SELECTED" : "CLOSED", colors.textMuted]
+    : g.joined ? ["YOU ARE INTERESTED", statusColors.agreed]
     : ["GROUP CAMPAIGN", statusColors.open];
 
   const category = CATEGORIES.find((c) => c.id === g.business_category);
 
   const shortTag =
-    g.status === "cancelled" ? "CANCELLED" : g.status === "closed" ? (g.joined ? "JOINED" : "CLOSED") : g.joined ? "JOINED" : "GROUP";
+    g.status === "cancelled" ? "CANCELLED" : g.status === "closed" ? (g.my_status === "selected" ? "IN" : g.my_status === "not_selected" ? "NOT PICKED" : "CLOSED") : g.joined ? "INTERESTED" : "GROUP";
   const hoursLeft = g.join_deadline ? Math.floor((new Date(g.join_deadline).getTime() - Date.now()) / 3600000) : -1;
   const daysLeft = g.status !== "open" || hoursLeft < 0 ? "" : hoursLeft < 24 ? `${Math.max(hoursLeft, 1)}h` : `${Math.floor(hoursLeft / 24)}d`;
 
@@ -84,6 +86,7 @@ export function NovaGroupCard({ g, onChanged }: Props) {
       </Pressable>
       {open && (
         <View style={styles.details}>
+          <PreviewBox target={{ groupId: g.id }} />
           {!!category && <Text style={styles.meta}>{category.label}</Text>}
           <Text style={styles.meta}>Group campaign: a fixed price for every lumen (1,000 views) of your reach</Text>
           {!!g.description && <Text style={styles.body}>{g.description}</Text>}
@@ -91,19 +94,19 @@ export function NovaGroupCard({ g, onChanged }: Props) {
         {platformLabel(g.platform)} · {g.city || "Anywhere in Ghana"} · stays up {durationLabel(g.duration_days)}
       </Text>
       <Text style={styles.meta}>
-        {g.joined_count} of {g.max_novas} places taken · {shortNumber(g.total_views)} of {shortNumber(g.target_lumens * 1000)} views filled{g.min_views > 0 ? ` · needs ${shortNumber(g.min_views)}+ views` : ""}
+        {g.status === "open" ? `${g.joined_count} Novas interested` : `${g.joined_count} of ${g.max_novas} places taken · ${shortNumber(g.total_views)} of ${shortNumber(g.target_lumens * 1000)} views filled`}{g.min_views > 0 ? ` · needs ${shortNumber(g.min_views)}+ views` : ""}
       </Text>
 
       {g.status === "open" && (
         <View style={styles.row}>
-          <StatusPill kind={g.joined ? "agreed" : "open"} label={g.joined ? "You joined" : "Open to join"} />
+          <StatusPill kind={g.joined ? "agreed" : "open"} label={g.joined ? "You are interested" : "Open: show interest"} />
           <Text style={styles.meta}>{timeLeft(g.join_deadline)}</Text>
         </View>
       )}
-      {g.status === "closed" && <StatusPill kind="agreed" label="Joining closed" />}
+      {g.status === "closed" && <StatusPill kind="agreed" label={g.my_status === "not_selected" ? "Not selected this time" : "Selection done"} />}
       {g.status === "cancelled" && <StatusPill kind="closed" label="Cancelled" />}
 
-      {g.status === "closed" && g.joined && g.final_share !== null && (
+      {g.status === "closed" && g.my_status === "selected" && g.final_share !== null && (
         <Text style={styles.share}>Your share: GHS {g.final_share.toLocaleString("en-GH")}</Text>
       )}
       {g.status === "cancelled" && g.joined && <Text style={styles.meta}>This campaign was cancelled, so nothing is owed.</Text>}
@@ -111,30 +114,27 @@ export function NovaGroupCard({ g, onChanged }: Props) {
       {g.status === "open" && g.est_share !== null && (
         <>
           <Text style={styles.share}>
-            {g.joined ? "You will earn about" : "You would earn about"}: GHS {g.est_share.toLocaleString("en-GH")}
+            {g.joined ? "If you are selected you will earn about" : "If you are selected you would earn about"}: GHS {g.est_share.toLocaleString("en-GH")}
           </Text>
           <Text style={styles.meta}>
-            Based on your {shortNumber(g.my_views ?? 0)} views per post. The price is fixed, so it does not change as others join. If the campaign is nearly full, only the reach still needed is counted.
+            Based on your {shortNumber(g.my_views ?? 0)} views per post. The price is fixed. When joining time ends, ABBA picks Novas to fit the reach exactly, first come first served. If the last gap is small, only the reach still needed is counted.
           </Text>
         </>
       )}
 
-      {g.status === "open" && !g.joined && g.kept_for_micro && (
-        <Text style={styles.meta}>The last places are kept for smaller Novas for now. Check again closer to the deadline.</Text>
-      )}
-      {g.status === "open" && !g.joined && !g.kept_for_micro && (
+      {g.status === "open" && !g.joined && (
         <Text style={styles.meta}>One Nova can bring at most {shortNumber(g.cap_views)} views to this campaign, so reach is shared fairly.</Text>
       )}
 
       {g.status === "open" &&
         (g.joined ? (
           <Text style={styles.link} onPress={() => !busy && run(() => leaveGroup(g.id))}>
-            Leave this campaign
+            Take back my interest
           </Text>
         ) : (
-          <Button title="Join campaign" loading={busy} disabled={g.kept_for_micro} onPress={() => run(() => joinGroup(g.id))} />
+          <Button title="I am interested" loading={busy} onPress={() => run(() => joinGroup(g.id))} />
         ))}
-      {g.joined && g.status !== "cancelled" && <WhatToPost target={{ groupId: g.id }} />}
+      {g.my_status === "selected" && g.status !== "cancelled" && <WhatToPost target={{ groupId: g.id }} />}
         </View>
       )}
       <FormMessage message={error} />

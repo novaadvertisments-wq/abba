@@ -5,8 +5,8 @@ import * as ImagePicker from "expo-image-picker";
 import { supabase } from "./supabase";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB, the same limit the bucket enforces
-const MAX_VIDEO_SECONDS = 30;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB, the same limit the bucket enforces
+const MAX_VIDEO_SECONDS = 60;
 
 export type DealBrief = {
   caption: string;
@@ -18,16 +18,17 @@ export type DealBrief = {
   i_saved?: boolean; // the Nova already saved the file to the phone
 };
 
-export type Target = { offerId?: string; groupId?: string };
+export type Target = { offerId?: string; groupId?: string; bundleId?: string; ambassadorId?: string };
+// Bundles and ambassador deals keep their "what to post" in their own table (different server functions).
+const isKind = (t: Target) => !!(t.bundleId || t.ambassadorId);
 type Failure = { ok: false; message: string };
 const FAIL: Failure = { ok: false, message: "Something went wrong. Check your internet and try again." };
 
 export async function loadBrief(t: Target): Promise<{ ok: true; brief: DealBrief | null } | Failure> {
   try {
-    const { data, error } = await supabase.rpc("get_deal_brief", {
-      p_offer: t.offerId ?? null,
-      p_group: t.groupId ?? null,
-    });
+    const { data, error } = isKind(t)
+      ? await supabase.rpc("get_kind_brief", { p_bundle: t.bundleId ?? null, p_ambassador: t.ambassadorId ?? null })
+      : await supabase.rpc("get_deal_brief", { p_offer: t.offerId ?? null, p_group: t.groupId ?? null });
     if (error) return FAIL;
     const row = Array.isArray(data) ? data[0] : data;
     return { ok: true, brief: row ?? null };
@@ -38,16 +39,17 @@ export async function loadBrief(t: Target): Promise<{ ok: true; brief: DealBrief
 
 export async function saveBrief(t: Target, b: DealBrief): Promise<{ ok: true } | Failure> {
   try {
-    const { error } = await supabase.rpc("save_deal_brief", {
-      p_offer: t.offerId ?? null,
-      p_group: t.groupId ?? null,
+    const fields = {
       p_caption: b.caption,
       p_tags: b.tags,
       p_link: b.link,
       p_file_path: b.file_path,
       p_file_kind: b.file_kind,
       p_file_name: b.file_name,
-    });
+    };
+    const { error } = isKind(t)
+      ? await supabase.rpc("save_kind_brief", { p_bundle: t.bundleId ?? null, p_ambassador: t.ambassadorId ?? null, ...fields })
+      : await supabase.rpc("save_deal_brief", { p_offer: t.offerId ?? null, p_group: t.groupId ?? null, ...fields });
     if (error) {
       // The database's own messages (for example about phone numbers) are written for people.
       return error.code === "P0001" ? { ok: false, message: error.message } : FAIL;
@@ -76,7 +78,7 @@ export async function chooseAndUploadFile(
     }
     const buffer = await (await fetch(asset.uri)).arrayBuffer();
     if (buffer.byteLength > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
-      return { ok: false, message: isVideo ? "That video is too big. Choose one under 25 MB." : "That photo is too big. Choose one under 5 MB." };
+      return { ok: false, message: isVideo ? "That video is too big. Choose one under 50 MB." : "That photo is too big. Choose one under 5 MB." };
     }
     const type = isVideo
       ? asset.mimeType === "video/quicktime" ? "video/quicktime" : "video/mp4"
@@ -172,7 +174,8 @@ export async function saveFileToPhone(target: Target, brief: DealBrief): Promise
   }
   // Recording the save is best effort: the file is already on the phone.
   try {
-    await supabase.rpc("mark_deal_file_saved", { p_offer: target.offerId ?? null, p_group: target.groupId ?? null });
+    if (isKind(target)) await supabase.rpc("mark_kind_file_saved", { p_bundle: target.bundleId ?? null, p_ambassador: target.ambassadorId ?? null });
+    else await supabase.rpc("mark_deal_file_saved", { p_offer: target.offerId ?? null, p_group: target.groupId ?? null });
   } catch {
     // ignore
   }

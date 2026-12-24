@@ -2,13 +2,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { ReactNode, useEffect, useState } from "react";
-import { Image, Linking, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, Share, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { DealChat } from "@/components/DealChat";
 import { RateDeal } from "@/components/RateDeal";
 import { useAuth } from "@/lib/auth";
 import { DealBrief, fileLink, loadBrief, saveFileToPhone } from "@/lib/dealFiles";
+import { openSafeLink } from "@/lib/safeLink";
 import { colors, gold, radius, spacing, typography } from "@/theme";
 
 type Props = {
@@ -177,7 +179,7 @@ export function DealSteps({ offerId, postBy, details, demo }: Props) {
               </Pressable>
             </View>
           )}
-          {!!brief?.link && <Text style={styles.link} onPress={() => Linking.openURL(brief.link)}>{brief.link}</Text>}
+          {!!brief?.link && <Text style={styles.link} onPress={() => void openSafeLink(brief.link)}>{brief.link}</Text>}
           {!!error && <Text style={styles.hint}>{error}</Text>}
 
           <Button title={primary.title} onPress={primary.onPress} loading={primary.loading} />

@@ -1,7 +1,8 @@
 import { ReactNode } from "react";
 
 import { Panorama } from "@/components/Panorama";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { ArtName, art, artCredit, artVeil, colors, tabTint } from "@/theme";
 
@@ -32,7 +33,7 @@ export function GraffitiBackground({ children, variant = "auth", strength = 1 }:
       )}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tabTint[variant] }]} />
       {/* The pictures are bright and colourful, so a dark veil keeps the words easy to read. */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${artVeil[variant]})` }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(14,10,24,${artVeil[variant]})` }]} />
       {children}
       {artCredit[variant] ? (
         <Text pointerEvents="none" style={styles.credit} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

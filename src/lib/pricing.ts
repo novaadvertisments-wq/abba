@@ -17,19 +17,25 @@ export const PRICE_PER_LUMEN_GHS = {
 // ---- Post services and demonstrative ads (decided 23 Nov 2026) ----
 // Views are what ABBA rewards; followers only set the starting point. These numbers are for the owner to tweak.
 // NOTHING here is ever explained to users in the app.
-export const POST_BASE_PER_10K_FOLLOWERS_GHS = 800; // TikTok posts: base price for 10,000 followers
-export const NEUTRAL_VIEW_RATE = 0.5; // 5,000 views on 10,000 followers = multiplier 1.00
+// Decided 1 Dec 2026: a typical post is seen by about 8% of the followers (800 views on 10,000 followers), the same yardstick the database uses.
+// The price that matters is per 1,000 views (TikTok GHS 160). The base below is that price times the views of a typical 10,000-follower account.
+export const NEUTRAL_VIEW_RATE = 0.08; // 800 views on 10,000 followers = multiplier 1.00
+export const TIKTOK_PER_LUMEN_GHS = 160; // the anchor: GHS per 1,000 views for a typical TikTok account
+export const POST_BASE_PER_10K_FOLLOWERS_GHS = (TIKTOK_PER_LUMEN_GHS * 10000 * NEUTRAL_VIEW_RATE) / 1000; // = 128
 export const MULTIPLIER_FLOOR = 0.5;
-export const MULTIPLIER_CAP = 3; // the highest multiplier for an ordinary account
+export const MULTIPLIER_CAP = 2.5; // the highest multiplier for an ordinary account (same as the database)
 export const SMALL_ACCOUNT_FOLLOWERS = 10000; // under this many followers an account is "small"
-export const SMALL_ACCOUNT_MULTIPLIER_CAP = 4; // small accounts may earn a little more for strong views
+export const SMALL_ACCOUNT_MULTIPLIER_CAP = 2.5; // kept the same as the ordinary cap so the app and the database agree
 export const MIN_POSTS_FOR_BOOST = 4; // fewer visible posts than this and the multiplier cannot go above 1.00
 export const DEMO_MARKUP = 1.3; // demonstrative ads: the same price as the post service, plus 30% (decided 27 Nov 2026)
 
-// Each service against TikTok posts (the highest): Instagram is 20% less, X is 35% less (changed from 30% on 27 Nov 2026). Demo ads add the markup on top.
+// Each service against TikTok posts (the highest): Instagram is 20% less, X is 35% less (changed from 30% on 27 Nov 2026).
+// Instagram Reels are Instagram posts plus 10% (decided 1 Dec 2026). Demo ads add the markup on top.
+export const REELS_MARKUP = 1.1;
 export const POST_SERVICE_FACTOR: Record<string, number> = {
   tiktok: 1,
   instagram_post: 0.8,
+  instagram_reel: 0.8 * REELS_MARKUP,
   x: 0.65,
   tiktok_demo: DEMO_MARKUP,
   instagram_demo: 0.8 * DEMO_MARKUP,
@@ -71,6 +77,7 @@ export const SERVICE_PRICE_PER_LUMEN_GHS: Record<string, number> = {
   facebook: 200,
   tiktok: neutralPerLumen("tiktok"),
   instagram_post: neutralPerLumen("instagram_post"),
+  instagram_reel: neutralPerLumen("instagram_reel"),
   x: neutralPerLumen("x"),
   tiktok_demo: neutralPerLumen("tiktok_demo"),
   instagram_demo: neutralPerLumen("instagram_demo"),

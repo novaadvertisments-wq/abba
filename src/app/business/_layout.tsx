@@ -59,7 +59,17 @@ export default function BusinessLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="reports" options={{ href: null }} />
+      <Tabs.Screen
+        name="reports"
+        options={{
+          title: "Reports",
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="bar-chart-outline" size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen name="novas" options={{ href: null }} />
+      <Tabs.Screen name="wrapup" options={{ href: null }} />
     </Tabs>
   );
 }

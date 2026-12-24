@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { FormMessage } from "@/components/FormMessage";
@@ -32,7 +33,7 @@ export function DealFilesEditor({ target }: { target: Target }) {
       }
       setLoaded(true);
     });
-  }, [open, loaded, target.offerId, target.groupId]);
+  }, [open, loaded, target.offerId, target.groupId, target.bundleId, target.ambassadorId]);
 
   const set = (k: keyof DealBrief) => (v: string) => {
     setBrief((b) => ({ ...b, [k]: v }));
@@ -59,6 +60,9 @@ export function DealFilesEditor({ target }: { target: Target }) {
     if (brief.link && !/^https?:\/\//i.test(brief.link)) {
       return setError("A link must start with http:// or https://");
     }
+    if (brief.link && (target.bundleId || target.ambassadorId) && !/^https:\/\//i.test(brief.link)) {
+      return setError("A link must start with https://");
+    }
     setBusy(true);
     setError("");
     const r = await saveBrief(target, brief);
@@ -79,7 +83,7 @@ export function DealFilesEditor({ target }: { target: Target }) {
   return (
     <View style={styles.box}>
       <Text style={styles.title}>What to post</Text>
-      <Text style={styles.hint}>Optional. Give the Nova a flyer or a short video (up to 30 seconds), and what to write.</Text>
+      <Text style={styles.hint}>Optional. Files are deleted from our servers a few days after the deal is finished. Give the Nova a flyer or a video (up to 1 minute), and what to write.</Text>
       {!!brief.file_path && (
         <Text style={styles.file}>
           {brief.file_kind === "video" ? "Video" : "Flyer"}: {brief.file_name}

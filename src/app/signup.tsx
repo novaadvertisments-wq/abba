@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { AuthFooter, AuthScreen } from "@/components/AuthScreen";
 import { Button } from "@/components/Button";
@@ -8,6 +9,7 @@ import { Checkbox } from "@/components/Checkbox";
 import { ChoiceCard } from "@/components/ChoiceCard";
 import { FormMessage } from "@/components/FormMessage";
 import { PasswordField } from "@/components/PasswordField";
+import { PasswordRules } from "@/components/PasswordRules";
 import { TextField } from "@/components/TextField";
 import { homeFor, useAuth } from "@/lib/auth";
 import { signUp } from "@/lib/authActions";
@@ -55,7 +57,7 @@ export default function SignUp() {
       name: checkName(name, nameLabel),
       email: checkEmail(email),
       phone: checkPhone(phone),
-      password: checkPassword(password),
+      password: checkPassword(password, email),
       confirm: checkConfirm(password, confirm),
       agreed: agreed ? "" : "You need to agree to continue",
     };
@@ -165,7 +167,7 @@ export default function SignUp() {
       />
       <PasswordField
         label="Password"
-        placeholder="At least 8 characters"
+        placeholder="8+ characters, Aa1!"
         autoComplete="new-password"
         value={password}
         onChangeText={(text) => {
@@ -174,6 +176,7 @@ export default function SignUp() {
         }}
         error={errors.password}
       />
+      <PasswordRules value={password} />
       <PasswordField
         label="Confirm password"
         placeholder="Type it again"

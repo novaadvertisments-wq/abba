@@ -2,6 +2,7 @@
 // The numbers here only PREVIEW the split and price; the database (abba-day22-bundles.sql) is the source of truth.
 import { PLATFORMS, platformLabel } from "./novaProfile";
 import { SERVICE_PRICE_PER_LUMEN_GHS } from "./pricing";
+import { setDealNiches } from "./niches";
 import { supabase } from "./supabase";
 
 export const BUNDLE_MIN_VIEWS = 10000;
@@ -49,17 +50,22 @@ export type NewBundle = {
   main: string;
   services: string[];
   city: string;
+  radius_km?: number | null;
+  niches?: string[];
   duration_days: number;
   post_within_days: number;
 };
 
-export async function createBundle(b: NewBundle): Promise<{ ok: true } | Failure> {
+export async function createBundle(b: NewBundle): Promise<{ ok: true; id?: string } | Failure> {
   try {
-    const { error } = await supabase.rpc("create_bundle", {
+    const { data, error } = await supabase.rpc("create_bundle", {
       p_title: b.title, p_description: b.description, p_total_views: b.total_views, p_main: b.main,
-      p_services: b.services, p_city: b.city, p_duration: b.duration_days, p_post_within: b.post_within_days,
+      p_services: b.services, p_city: b.city, p_radius: b.radius_km ?? null, p_duration: b.duration_days, p_post_within: b.post_within_days,
     });
-    return error ? friendly(error) : { ok: true };
+    if (error) return friendly(error);
+    const id = typeof data === "string" ? data : undefined;
+    await setDealNiches("bundles", id, b.niches);
+    return { ok: true, id };
   } catch {
     return FAIL;
   }

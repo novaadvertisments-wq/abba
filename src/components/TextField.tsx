@@ -1,5 +1,6 @@
 import { ReactNode, useState } from "react";
-import { StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import { StyleSheet, TextInputProps, View } from "react-native";
+import { Text, TextInput } from "@/components/AppText";
 
 import { colors, radius, typography } from "@/theme";
 

@@ -1,9 +1,12 @@
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { FormHeader, FormPanel, Heading, Hint } from "@/components/FormKit";
+import { MoneySummary } from "@/components/MoneySummary";
+import { PayoutDetailsBox } from "@/components/PayoutDetailsBox";
 import { GraffitiBackground } from "@/components/GraffitiBackground";
 import { colors, gold, radius, spacing, typography } from "@/theme";
 
@@ -34,6 +37,8 @@ export default function NovaEarnings() {
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.content}>
           <FormHeader title="My earnings" onBack={() => router.back()} />
+          <MoneySummary role="nova" />
+          <PayoutDetailsBox />
           <View style={styles.sample}><Text style={styles.sampleText}>Sample numbers. Your real earnings appear here once your first deal is verified and paid.</Text></View>
           <FormPanel>
             <View style={styles.stats}>

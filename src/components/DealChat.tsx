@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { CONTACT_BLOCKED, ChatMessage, hasContactDetails, loadMessages, sendMessage } from "@/lib/dealChat";

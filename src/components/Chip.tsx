@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "@/components/AppText";
 
-import { colors, radius, typography } from "@/theme";
+import { colors, gold, radius, typography } from "@/theme";
 
 type Props = {
   label: string;
@@ -10,7 +11,7 @@ type Props = {
 };
 
 // A small rounded button for picking one option from a row, for example a
-// city or a platform. The chosen one turns black.
+// city or a platform. The chosen one turns silver.
 export function Chip({ label, selected, onPress, disabled }: Props) {
   return (
     <Pressable
@@ -27,16 +28,18 @@ export function Chip({ label, selected, onPress, disabled }: Props) {
 
 const styles = StyleSheet.create({
   chip: {
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+    borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   selected: {
     backgroundColor: colors.accent,
     borderColor: colors.accent,
+    boxShadow: `3px 3px 0 ${gold}`,
   },
   disabled: {
     opacity: 0.4,

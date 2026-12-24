@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Linking, Share, StyleSheet, Text, View } from "react-native";
+import { Linking, Share, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { DealBrief, Target, fileLink, loadBrief, saveFileToPhone } from "@/lib/dealFiles";
+import { openSafeLink } from "@/lib/safeLink";
 import { colors, spacing, typography } from "@/theme";
 
 // The Nova's view of what the business wants posted, shown on an agreed deal or a joined campaign.
@@ -20,7 +22,7 @@ export function WhatToPost({ target }: { target: Target }) {
       setBrief(r.brief);
       setState(r.brief ? "ready" : "none");
     });
-  }, [target.offerId, target.groupId]);
+  }, [target.offerId, target.groupId, target.bundleId, target.ambassadorId]);
 
   if (state === "loading") return null;
   if (state === "error") return <Text style={styles.hint}>We could not load what to post. Pull down to refresh.</Text>;
@@ -76,7 +78,7 @@ export function WhatToPost({ target }: { target: Target }) {
           <Text style={styles.body}>{brief.tags}</Text>
         </View>
       )}
-      {!!brief.link && <Text style={styles.link} onPress={() => Linking.openURL(brief.link)}>{brief.link}</Text>}
+      {!!brief.link && <Text style={styles.link} onPress={() => void openSafeLink(brief.link)}>{brief.link}</Text>}
       {!!copyText && <Button title="Copy or share the caption" variant="secondary" onPress={() => Share.share({ message: copyText })} />}
       {!!error && <Text style={styles.hint}>{error}</Text>}
     </View>

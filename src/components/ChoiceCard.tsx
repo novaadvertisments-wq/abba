@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { colors, radius, typography } from "@/theme";
 
@@ -16,7 +17,7 @@ type Props = {
 // "Business" or "Nova". The chosen card turns black.
 export function ChoiceCard({ title, description, icon, selected, onPress }: Props) {
   const textColor = selected ? colors.onAccent : colors.text;
-  const subColor = selected ? "#2F4A4E" : colors.textMuted;
+  const subColor = selected ? "#3A3650" : colors.textMuted;
 
   return (
     <Pressable

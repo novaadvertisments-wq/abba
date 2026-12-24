@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -11,13 +12,15 @@ import { FormMessage } from "@/components/FormMessage";
 import { AboutAbba } from "@/components/AboutAbba";
 import { Collapsible, RowValue } from "@/components/Collapsible";
 import { ProfileShell } from "@/components/ProfileShell";
-import { findMyPlace, matchCity } from "@/lib/gps";
+import { PlaceBlock, usePlace } from "@/components/PlaceBlock";
+import { placeText } from "@/lib/place";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TextField } from "@/components/TextField";
 import { useAuth } from "@/lib/auth";
+import { AlertSettings } from "@/components/AlertSettings";
+import { SecuritySettings } from "@/components/SecuritySettings";
 import { logOut } from "@/lib/authActions";
 import { CATEGORIES, loadBusinessProfile, saveBusinessProfile } from "@/lib/businessProfile";
-import { CITIES } from "@/lib/novaProfile";
 import { checkBusinessName, checkDescription } from "@/lib/validation";
 import { categoryColors, colors, spacing, typography } from "@/theme";
 
@@ -38,9 +41,7 @@ export default function BusinessProfile() {
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
-  const [cityPick, setCityPick] = useState("");
-  const [otherCity, setOtherCity] = useState("");
-  const [area, setArea] = useState("");
+  const { place, setPlace } = usePlace();
   const [description, setDescription] = useState("");
 
   const [errors, setErrors] = useState<{ name?: string; category?: string; city?: string; description?: string }>({});
@@ -59,12 +60,8 @@ export default function BusinessProfile() {
     setLoadError("");
     setName(r.business_name || profile?.full_name || "");
     setCategory(r.category);
-    const known = CITIES.slice(0, -1).includes(r.city);
-    setCityPick(r.city ? (known ? r.city : "Other") : "");
-    setOtherCity(r.city && !known ? r.city : "");
-    setArea(r.area);
     setDescription(r.description);
-    setSaved(r.exists && !!r.business_name && !!r.category && !!r.city);
+    setSaved(r.exists && !!r.business_name && !!r.category);
     setLoading(false);
   }, [userId, profile?.full_name]);
 
@@ -72,28 +69,22 @@ export default function BusinessProfile() {
     refresh();
   }, [refresh]);
 
-  const chosenCity = cityPick === "Other" ? otherCity.trim() : cityPick;
-
   const onSave = async () => {
     setNotice("");
     setFormError("");
     const next = {
       name: checkBusinessName(name),
       category: category ? "" : "Choose a category",
-      city: chosenCity ? "" : cityPick === "Other" ? "Type your city or town" : "Choose your city",
       description: checkDescription(description),
     };
     setErrors(next);
     if (next.name || next.category || next.description) setOpen("details");
-    else if (next.city) setOpen("location");
-    if (next.name || next.category || next.city || next.description) return;
+    if (next.name || next.category || next.description) return;
 
     setSaving(true);
     const r = await saveBusinessProfile(userId, {
       business_name: name.trim(),
       category,
-      city: chosenCity,
-      area: area.trim(),
       description: description.trim(),
     });
     setSaving(false);
@@ -120,24 +111,6 @@ export default function BusinessProfile() {
     }
   }, [loading, opened, saved]);
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
-
-  const [gpsBusy, setGpsBusy] = useState(false);
-  const onGps = async () => {
-    setGpsBusy(true);
-    setNotice("");
-    const r = await findMyPlace();
-    setGpsBusy(false);
-    if (!r.ok) {
-      setErrors((e) => ({ ...e, city: r.message }));
-      return;
-    }
-    const match = matchCity(r.place.city, CITIES);
-    setCityPick(match || "Other");
-    setOtherCity(match ? "" : r.place.city);
-    setArea(r.place.area);
-    setErrors((e) => ({ ...e, city: undefined }));
-    setNotice("Found you. Check it and press Save profile.");
-  };
 
   const categoryLabel = CATEGORIES.find((c) => c.id === category)?.label;
   const saveBlock = (
@@ -210,34 +183,13 @@ export default function BusinessProfile() {
           <Collapsible
             icon="location-outline"
             title="Where you are based"
-            subtitle={chosenCity ? [chosenCity, area.trim()].filter(Boolean).join(" · ") : "Not set yet"}
-            summary={<RowValue value={chosenCity || "Add your location"} sub={chosenCity ? area.trim() : undefined} />}
-            needsAttention={!chosenCity}
+            subtitle={place?.verified ? placeText(place) : "Not set yet"}
+            summary={<RowValue value={place?.verified ? place.city : "Add your location"} sub={place?.verified ? place.area : undefined} />}
+            needsAttention={!place?.verified}
             open={open === "location"}
             onToggle={() => toggle("location")}
           >
-            <Button title={gpsBusy ? "Finding you..." : "Use my location"} variant="secondary" loading={gpsBusy} onPress={onGps} />
-            <View style={styles.chips}>
-              {CITIES.map((c) => (
-                <Chip key={c} label={c} selected={cityPick === c} onPress={() => { setCityPick(c); clear("city"); }} />
-              ))}
-            </View>
-            {cityPick === "Other" && (
-              <TextField
-                label="Your city or town"
-                value={otherCity}
-                onChangeText={(t) => { setOtherCity(t); clear("city"); }}
-                placeholder="e.g. Ho"
-              />
-            )}
-            {!!errors.city && <Text style={styles.error}>{errors.city}</Text>}
-            <TextField
-              label="Area or neighbourhood (optional)"
-              value={area}
-              onChangeText={(t) => { setArea(t); setNotice(""); }}
-              placeholder="e.g. East Legon"
-            />
-            {saveBlock}
+            <PlaceBlock place={place} onPlace={setPlace} />
           </Collapsible>
 
           <Collapsible
@@ -252,10 +204,13 @@ export default function BusinessProfile() {
         </>
       )}
 
-      <Button title="Reports" variant="secondary" onPress={() => router.push("/business/reports")} style={{ marginTop: spacing.md }} />
-      {admin ? <Button title="Admin dashboard" variant="secondary" onPress={() => router.push("/admin")} style={{ marginTop: spacing.md }} /> : null}
-      {reviewer && !admin ? <Button title="Review screenshots" variant="secondary" onPress={() => router.push("/review")} style={{ marginTop: spacing.md }} /> : null}
-      <Button title="Log out" variant="secondary" onPress={logOut} style={{ marginTop: spacing.md }} />
+      <Button title="Reports" variant="secondary" onPress={() => router.push("/business/reports")} />
+      <Button title="My Novas" variant="secondary" onPress={() => router.push("/business/novas")} />
+      {admin ? <Button title="Admin dashboard" variant="secondary" onPress={() => router.push("/admin")} /> : null}
+      {reviewer && !admin ? <Button title="Review screenshots" variant="secondary" onPress={() => router.push("/review")} /> : null}
+      <AlertSettings />
+      <SecuritySettings />
+      <Button title="Log out" variant="secondary" onPress={logOut} />
       <DeleteAccount />
     </ProfileShell>
   );

@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { AuthFooter, AuthScreen } from "@/components/AuthScreen";
 import { Button } from "@/components/Button";
 import { FormMessage } from "@/components/FormMessage";
 import { PasswordField } from "@/components/PasswordField";
+import { PasswordRules } from "@/components/PasswordRules";
 import { TextField } from "@/components/TextField";
 import { resetPassword, sendResetCode } from "@/lib/authActions";
 import { checkConfirm, checkEmail, checkPassword, checkResetCode } from "@/lib/validation";
@@ -46,7 +48,7 @@ export default function ForgotPassword() {
     setFormError("");
     const found = {
       code: checkResetCode(code),
-      password: checkPassword(password),
+      password: checkPassword(password, email),
       confirm: checkConfirm(password, confirm),
     };
     setErrors(found);
@@ -85,12 +87,13 @@ export default function ForgotPassword() {
         />
         <PasswordField
           label="New password"
-          placeholder="At least 8 characters"
+          placeholder="8+ characters, Aa1!"
           autoComplete="new-password"
           value={password}
           onChangeText={(t) => { setPassword(t); clearError("password"); }}
           error={errors.password}
         />
+        <PasswordRules value={password} />
         <PasswordField
           label="Confirm new password"
           placeholder="Type it again"

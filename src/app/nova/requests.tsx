@@ -1,7 +1,9 @@
 import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ReverifyBanner } from "@/components/ReverifyBanner";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -9,7 +11,10 @@ import { Button } from "@/components/Button";
 import { InfoChip } from "@/components/InfoChip";
 import { ServiceTile } from "@/components/ServiceTile";
 import { Avatar } from "@/components/Avatar";
+import { PreviewBox } from "@/components/PreviewBox";
+import { CancelDealButton } from "@/components/CancelDealButton";
 import { Card } from "@/components/Card";
+import { TermsGate } from "@/components/TermsGate";
 import { NovaGroupCard } from "@/components/NovaGroupCard";
 import { NovaBundleCard } from "@/components/NovaBundleCard";
 import { NovaAmbassadorCard } from "@/components/NovaAmbassadorCard";
@@ -30,6 +35,7 @@ import { pictureUrl } from "@/lib/pictures";
 import { CATEGORIES } from "@/lib/businessProfile";
 import { MAX_COUNTERS } from "@/lib/pricing";
 import { shortNumber } from "@/lib/validation";
+import { NicheNudge } from "@/components/NicheNudge";
 import { categoryColors, colors, gold, spacing, statusColors, textOnArt, typography } from "@/theme";
 
 function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => void }) {
@@ -95,7 +101,7 @@ function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => vo
       {s === null && offer.offer_status === "open" && <StatusPill kind={offer.invited ? "agreed" : "open"} label={offer.invited ? "Invited: you worked together before" : "Open"} />}
       {(s === "declined" || s === "closed") && <StatusPill kind="closed" label={s === "declined" ? "You said no" : "Taken"} />}
       {s === "agreed" && (
-        <Text style={styles.good}>Deal agreed at GHS {shortNumber(offer.agreed_price ?? price)}. {postByText(offer.agreed_at, offer.post_within_days)}{postByText(offer.agreed_at, offer.post_within_days) ? ". " : ""}Posting and payment steps come next.</Text>
+        <Text style={styles.good}>Deal agreed at GHS {shortNumber(offer.agreed_price ?? price)}. It starts when the business pays. Open the Deals tab to follow it.</Text>
       )}
       {!!offer.last_note && s !== "agreed" && <Text style={styles.noteText}>“{offer.last_note}”</Text>}
       {s === "pending_business" && (
@@ -185,8 +191,10 @@ function OfferCard({ offer, onChanged }: { offer: FeedOffer; onChanged: () => vo
         </View>
       )}
       {open && s === "agreed" && (
-        <DealSteps demo={offer.platforms.some((p) => serviceKind(p) === "demo")} offerId={offer.id} postBy={postByText(offer.agreed_at, offer.post_within_days)} details={detailLines} />
+        <DealSteps demo={offer.platforms.some((p) => serviceKind(p) === "demo")} offerId={offer.id} postBy={`Post within ${offer.post_within_days} days after the business pays`} details={detailLines} />
       )}
+      {open && <PreviewBox target={{ offerId: offer.id }} />}
+      {open && s === "agreed" && <CancelDealButton asBusiness={false} offerId={offer.id} onDone={onChanged} />}
       {open && s !== "agreed" && <View style={styles.details}>{detailLines}</View>}
       {canAnswer && countering && (
         <CounterBox onSend={sendCounter} onCancel={() => setCountering(false)} initial={String(price)} />
@@ -239,6 +247,9 @@ export default function NovaRequests() {
             <RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={() => { setRefreshing(true); refresh(); }} />
           }
         >
+          <TermsGate />
+          <ReverifyBanner />
+          <NicheNudge />
           <Text style={styles.title}>Offers</Text>
           <Text style={styles.hint}>
             Offers and group campaigns from businesses that match your accounts and city. Accept a price, send your own, or join a group campaign.

@@ -1,11 +1,13 @@
 import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { TermsGate } from "@/components/TermsGate";
 import { Chip } from "@/components/Chip";
 import { ChoiceCard } from "@/components/ChoiceCard";
 import { FormMessage } from "@/components/FormMessage";
@@ -15,17 +17,21 @@ import { Invite, inviteNova, takePendingInvite, takePendingOffer } from "@/lib/o
 import { GroupForm } from "@/components/GroupForm";
 import { BundleForm } from "@/components/BundleForm";
 import { BusinessBundles } from "@/components/BusinessBundles";
+import { BusinessMoney } from "@/components/BusinessMoney";
 import { AmbassadorForm } from "@/components/AmbassadorForm";
 import { BusinessAmbassadors } from "@/components/BusinessAmbassadors";
 import { AddBox, PickedFile } from "@/components/AddBox";
-import { FormHeader, FormPanel, Heading, Hint, LumenTiles, PriceAdjuster, ServiceGrid } from "@/components/FormKit";
+import { FormHeader, FormPanel, FormScrollContext, useScrollToMissing, Heading, Hint, LumenTiles, PriceAdjuster, ServiceGrid } from "@/components/FormKit";
 import { LiveSummary, OfferLive } from "@/components/OfferLive";
-import { saveBrief } from "@/lib/dealFiles";
+import { attachFile } from "@/lib/attachments";
 import { platformLabel } from "@/lib/novaProfile";
 import { TextField } from "@/components/TextField";
 import { useAuth } from "@/lib/auth";
 import { loadBusinessProfile } from "@/lib/businessProfile";
-import { CITIES, PLATFORMS, serviceKind } from "@/lib/novaProfile";
+import { PLATFORMS, serviceKind } from "@/lib/novaProfile";
+import { NichePicker } from "@/components/NichePicker";
+import { ReachPicker } from "@/components/ReachPicker";
+import { useNicheChoice } from "@/lib/niches";
 import {
   LocationState,
   checkLocation,
@@ -45,6 +51,9 @@ export default function FindNovas() {
   const userId = profile?.id ?? "";
 
   const router = useRouter();
+  const missing = useScrollToMissing();
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollCtx = useRef({ scrollTo: (y: number) => scrollRef.current?.scrollTo({ y, animated: true }) }).current;
   const [mode, setMode] = useState<Mode>("list");
   const [draft, setDraft] = useState<GroupDraft | null>(null);
   const modeRef = useRef<Mode>("list");
@@ -61,10 +70,11 @@ export default function FindNovas() {
   const [kind, setKind] = useState<OfferKind | "">("");
   const [lumens, setLumens] = useState<number | null>(null);
   const [platforms, setPlatforms] = useState<string[]>([]);
-  const [cityPick, setCityPick] = useState("");
-  const [otherCity, setOtherCity] = useState("");
+  const choice = useNicheChoice();
+  const [reach, setReach] = useState<number | null>(null); // null = all of Ghana, else km around my verified place
   const [errors, setErrors] = useState<{ kind?: string; lumens?: string; title?: string; description?: string; budget?: string; platforms?: string; city?: string }>({});
   const [formError, setFormError] = useState("");
+  const [nicheError, setNicheError] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Searching screen
@@ -103,7 +113,6 @@ export default function FindNovas() {
       setInvite(takePendingInvite());
       if (old) {
         // "Post again": the form opens filled in with the old offer.
-        const known = CITIES.slice(0, -1).includes(old.city);
         setTitle(old.title);
         setDescription(old.description);
         setBudget(String(old.budget_ghs));
@@ -112,8 +121,7 @@ export default function FindNovas() {
         setDuration(old.duration_days);
         setLumens(Math.max(1, Math.round(old.target_views / 1000)));
         setPlatforms(old.platforms.slice(0, 1));
-        setCityPick(old.city ? (known ? old.city : "Other") : "");
-        setOtherCity(old.city && !known ? old.city : "");
+        setReach(old.city ? 15 : null);
         setErrors({});
         setFormError("");
         setMode("form");
@@ -132,9 +140,8 @@ export default function FindNovas() {
     setDuration(1);
     setLumens(null);
     setPlatforms([]);
-    const known = CITIES.slice(0, -1).includes(profileCity);
-    setCityPick(profileCity ? (known ? profileCity : "Other") : "");
-    setOtherCity(profileCity && !known ? profileCity : "");
+    setReach(null);
+    choice.reset();
     setErrors({});
     setFormError("");
     setMode("form");
@@ -174,9 +181,9 @@ export default function FindNovas() {
     suggest(lumens, kind, next.length, duration, next);
   };
 
-  const chosenCity = cityPick === "Other" ? otherCity.trim() : cityPick;
-
   const onPost = async () => {
+    const nicheMissing = choice.niches === null;
+    setNicheError(nicheMissing ? "Choose who it is for, or General." : "");
     const next = {
       kind: "",
       lumens: lumens ? "" : "Choose how many views you want",
@@ -189,11 +196,17 @@ export default function FindNovas() {
           : platforms.length
           ? ""
           : "Choose a platform",
-      city: cityPick === "Other" && !chosenCity ? "Type your city or town" : "",
+      city: "",
     };
     setErrors(next);
     setFormError("");
-    if (next.kind || next.lumens || next.title || next.description || next.budget || next.platforms || next.city) return;
+    if (nicheMissing) setFormError("Choose who it is for, or General.");
+    if (nicheMissing && !(next.kind || next.lumens || next.title || next.description || next.budget || next.platforms || next.city)) return;
+    if (next.kind || next.lumens || next.title || next.description || next.budget || next.platforms || next.city) {
+      const first = next.title ? "title" : next.description ? "description" : next.platforms ? "platforms" : next.lumens ? "lumens" : next.budget ? "budget" : "city";
+      missing.goTo(first);
+      return;
+    }
 
     setSaving(true);
     const result = await createOffer(userId, {
@@ -201,7 +214,9 @@ export default function FindNovas() {
       description: description.trim(),
       budget_ghs: parseBudget(budget) as number,
       platforms,
-      city: chosenCity,
+      city: "",
+      radius_km: reach,
+      niches: choice.niches ?? [],
       target_views: viewsFor(lumens as number),
       recommended_ghs: recommended,
       kind: kind as OfferKind,
@@ -214,7 +229,7 @@ export default function FindNovas() {
       return;
     }
     if (file && result.id) {
-      const b = await saveBrief({ offerId: result.id }, { caption: "", tags: "", link: "", file_path: file.path, file_kind: file.kind, file_name: file.name });
+      const b = await attachFile(userId, { offerId: result.id }, file);
       if (!b.ok) setFormError("Your offer is posted, but the file could not be attached. You can add it from your Offers tab.");
     }
     if (invite && result.id) {
@@ -224,7 +239,7 @@ export default function FindNovas() {
     setSaving(false);
     setLive({ serviceId: platforms[0], title: title.trim(), sub: `${platformLabel(platforms[0])} · ${shortNumber(viewsFor(lumens as number))} views`, price: `GHS ${(parseBudget(budget) as number).toLocaleString("en-GH")}` });
     setFile(null);
-    setSearchCity(chosenCity);
+    setSearchCity(reach !== null ? `${reach} km around you` : "");
     setSearchKind(kind as OfferKind);
     setSearching(true);
     setMatchCount(null);
@@ -251,10 +266,13 @@ export default function FindNovas() {
       <SafeAreaView style={styles.screen} edges={["top"]}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+          <FormScrollContext.Provider value={scrollCtx}>
+          <TermsGate />
             {mode === "ambassador" ? (
               <AmbassadorForm profileCity={profileCity} onCancel={() => setMode("list")} onPosted={() => setMode("list")} />
             ) : mode === "bundle" ? (
@@ -275,10 +293,11 @@ export default function FindNovas() {
             ) : mode === "form" ? (
               <>
                 <FormHeader title="New offer" onBack={() => setMode("list")} />
-                <FormPanel>
+                <FormPanel onLayout={missing.onPanelLayout}>
                   {!!invite && <Hint>{invite.name} will be asked first. Other Novas can still see it if they do not answer.</Hint>}
                   <Hint>Say what you want advertised and how many people you want to reach. We suggest a price and you can change it.</Hint>
                   <AddBox userId={userId} file={file} onChange={setFile} />
+                  <View {...missing.mark("title")}>
                   <TextField
                     label="Offer title"
                     value={title}
@@ -287,6 +306,7 @@ export default function FindNovas() {
                     placeholder="e.g. Promote our new jollof combo"
                     maxLength={60}
                   />
+                  </View>
                   <TextField
                     label="Details (optional)"
                     value={description}
@@ -297,18 +317,22 @@ export default function FindNovas() {
                     maxLength={280}
                     style={styles.multiline}
                   />
+                  <View {...missing.mark("platforms")} style={styles.sectionGap}>
                   <Heading>Which platform?</Heading>
                   <ServiceGrid ids={PLATFORMS.map((p) => p.id)} selected={platforms} onToggle={togglePlatform} />
                   {!!errors.platforms && <Text style={styles.error}>{errors.platforms}</Text>}
+                  </View>
                   {platforms.some((id) => serviceKind(id) === "demo") && (
                     <Hint>
                       A demonstrative ad is made by the Nova about your product, for example trying it on camera. Say in the details what to show and whether they should meet you. You only pay for the ad itself, not transport or delivery.
                     </Hint>
                   )}
 
+                  <View {...missing.mark("lumens")} style={styles.sectionGap}>
                   <Heading>How much reach do you want?</Heading>
                   <LumenTiles values={LUMEN_OPTIONS} selected={lumens} onPick={chooseLumens} />
                   {!!errors.lumens && <Text style={styles.error}>{errors.lumens}</Text>}
+                  </View>
 
                   {!!lumens && platforms.length > 0 && (
                     <>
@@ -349,27 +373,8 @@ export default function FindNovas() {
                     ))}
                   </View>
 
-                  <Heading>Which city? (optional)</Heading>
-                  <Hint>Leave it empty to reach Novas anywhere in Ghana.</Hint>
-                  <View style={styles.chips}>
-                    {CITIES.map((c) => (
-                      <Chip
-                        key={c}
-                        label={c}
-                        selected={cityPick === c}
-                        onPress={() => { setCityPick(cityPick === c ? "" : c); setErrors((e) => ({ ...e, city: undefined })); }}
-                      />
-                    ))}
-                  </View>
-                  {cityPick === "Other" && (
-                    <TextField
-                      label="City or town"
-                      value={otherCity}
-                      onChangeText={(t) => { setOtherCity(t); setErrors((e) => ({ ...e, city: undefined })); }}
-                      placeholder="e.g. Ho"
-                    />
-                  )}
-                  {!!errors.city && <Text style={styles.error}>{errors.city}</Text>}
+                  <NichePicker value={choice.niches} onChange={(v) => { choice.setNiches(v); setNicheError(""); }} error={nicheError} />
+                  <ReachPicker value={reach} onChange={setReach} />
                   <FormMessage message={formError} />
                   <Button title="Post offer" loading={saving} onPress={onPost} />
                 </FormPanel>
@@ -384,7 +389,7 @@ export default function FindNovas() {
                   <Card style={styles.recommend}>
                     <Text style={styles.heading}>Finish your business profile first</Text>
                     <Text style={styles.hint}>
-                      Novas need to see who is asking. Add your business name, category and city on your Profile.
+                      Novas need to see who is asking. Add your business name, category and location on your Profile.
                     </Text>
                     <Button title="Go to my profile" onPress={() => router.push("/business/profile")} />
                   </Card>
@@ -421,13 +426,14 @@ export default function FindNovas() {
                   </>
                 )}
 
-                {profileComplete !== false && <BusinessBundles />}
-                {profileComplete !== false && <BusinessAmbassadors />}
+                {profileComplete !== false && <BusinessMoney only="bundle" />}
+                {profileComplete !== false && <BusinessMoney only="ambassador" />}
                 <Text style={styles.hint}>
                   After you post, find your offers and the Novas who answered on the Offers tab, and your group campaigns on the Campaigns tab.
                 </Text>
               </>
             )}
+          </FormScrollContext.Provider>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -436,6 +442,7 @@ export default function FindNovas() {
 }
 
 const styles = StyleSheet.create({
+  sectionGap: { gap: spacing.sm + 4 },
   screen: { flex: 1 },
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: FLOAT_BAR_SPACE },

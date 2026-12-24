@@ -3,7 +3,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -148,6 +149,10 @@ export default function ReviewScreen() {
           </Text>
           {!inDetail && updated ? <Text style={styles.live}>● Live · {clock(updated)}</Text> : null}
         </View>
+
+        {!inDetail && allowed === true && (
+          <Button title="Delivery screenshots (paid deals)" variant="secondary" onPress={() => router.push("/review-deliveries")} />
+        )}
 
         {loading ? (
           <SkeletonCard lines={4} />
@@ -347,13 +352,13 @@ function ShotReview({ item, onDone }: { item: ReviewItem; onDone: () => void }) 
           </View>
         ))
       ) : (
-        <Text style={styles.meta}>The AI could not decide, and raised no flags.</Text>
+        <Text style={styles.meta}>The automatic check could not decide, and raised no flags.</Text>
       )}
-      {signs ? <Text style={styles.meta} selectable>AI note: {signs}</Text> : null}
+      {signs ? <Text style={styles.meta} selectable>Check note: {signs}</Text> : null}
 
-      <Pressable onPress={() => setAiOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: aiOpen }} accessibilityLabel="Show what the AI read" style={styles.aiHead}>
+      <Pressable onPress={() => setAiOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: aiOpen }} accessibilityLabel="Show what the check read" style={styles.aiHead}>
         <Ionicons name="sparkles-outline" size={16} color={colors.textMuted} />
-        <Text style={styles.meta}>What the AI read</Text>
+        <Text style={styles.meta}>What the check read</Text>
         <View style={styles.flex} />
         <Ionicons name={aiOpen ? "chevron-down" : "chevron-forward"} size={16} color={colors.iconMuted} />
       </Pressable>

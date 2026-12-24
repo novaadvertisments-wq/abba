@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 import { Button } from "@/components/Button";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -15,11 +16,15 @@ import { AboutAbba } from "@/components/AboutAbba";
 import { Collapsible, RowValue } from "@/components/Collapsible";
 import { ServiceTile } from "@/components/ServiceTile";
 import { ProfileShell } from "@/components/ProfileShell";
-import { findMyPlace, matchCity } from "@/lib/gps";
+import { PlaceBlock, usePlace } from "@/components/PlaceBlock";
+import { placeText } from "@/lib/place";
 import { FormMessage } from "@/components/FormMessage";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TextField } from "@/components/TextField";
 import { useAuth } from "@/lib/auth";
+import { NicheBlock } from "@/components/NicheBlock";
+import { AlertSettings } from "@/components/AlertSettings";
+import { SecuritySettings } from "@/components/SecuritySettings";
 import { logOut } from "@/lib/authActions";
 import {
   CITIES,
@@ -64,10 +69,8 @@ export default function NovaProfile() {
   const [accounts, setAccounts] = useState<NovaAccount[]>([]);
 
   // Location form
-  const [cityPick, setCityPick] = useState(""); // one of CITIES, or ""
-  const [otherCity, setOtherCity] = useState("");
-  const [area, setArea] = useState("");
-  const [savedLocation, setSavedLocation] = useState(false);
+  const { place, setPlace, loaded: placeLoaded } = usePlace();
+  const savedLocation = !!place?.verified;
   const [multi, setMulti] = useState(false);
   const [multiError, setMultiError] = useState("");
   const [locError, setLocError] = useState("");
@@ -95,11 +98,6 @@ export default function NovaProfile() {
     }
     setLoadError("");
     setAccounts(result.accounts);
-    const known = CITIES.slice(0, -1).includes(result.city);
-    setCityPick(result.city ? (known ? result.city : "Other") : "");
-    setOtherCity(result.city && !known ? result.city : "");
-    setArea(result.area);
-    setSavedLocation(!!result.city);
     setMulti(result.multiPlatform);
     setLoading(false);
   }, [userId]);
@@ -107,27 +105,6 @@ export default function NovaProfile() {
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  const chosenCity = cityPick === "Other" ? otherCity.trim() : cityPick;
-
-  const onSaveLocation = async () => {
-    setLocNotice("");
-    if (!chosenCity) {
-      setLocError(cityPick === "Other" ? "Type your city or town" : "Choose your city");
-      return;
-    }
-    setLocError("");
-    setLocSaving(true);
-    const result = await saveLocation(userId, chosenCity, area.trim());
-    setLocSaving(false);
-    if (!result.ok) {
-      setLocError(result.message);
-      return;
-    }
-    setSavedLocation(true);
-    setLocNotice("");
-    setOpen(null);
-  };
 
   const onToggleMulti = async () => {
     const next = !multi;
@@ -234,9 +211,9 @@ export default function NovaProfile() {
     // The first time the page loads: open the location row only if it still needs filling in.
     if (!loading && !opened) {
       setOpened(true);
-      if (!savedLocation) setOpen("location");
+      if (placeLoaded && !savedLocation) setOpen("location");
     }
-  }, [loading, opened, savedLocation]);
+  }, [loading, opened, savedLocation, placeLoaded]);
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
 
   // Tapping a service: with an account it ticks it (one only when multi is off, then the row closes);
@@ -260,30 +237,7 @@ export default function NovaProfile() {
     onTickAccount(acc);
   };
 
-  const [gpsBusy, setGpsBusy] = useState(false);
-  const onGps = async () => {
-    setGpsBusy(true);
-    setLocError("");
-    setLocNotice("");
-    const r = await findMyPlace();
-    setGpsBusy(false);
-    if (!r.ok) {
-      setLocError(r.message);
-      return;
-    }
-    const match = matchCity(r.place.city, CITIES);
-    if (match) {
-      setCityPick(match);
-      setOtherCity("");
-    } else {
-      setCityPick("Other");
-      setOtherCity(r.place.city);
-    }
-    setArea(r.place.area);
-    setLocNotice("Found you. Check it and press Save location.");
-  };
-
-  const locationText = savedLocation ? [chosenCity, area.trim()].filter(Boolean).join(" · ") : "Not set yet";
+  const locationText = savedLocation ? placeText(place) : "Not set yet";
   const accountsText = hasAccounts
     ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} · ${shortNumber(totalViews)} typical views`
     : "None yet";
@@ -314,43 +268,12 @@ export default function NovaProfile() {
             icon="location-outline"
             title="Where you are based"
             subtitle={locationText}
-            summary={<RowValue value={savedLocation ? chosenCity : "Add your location"} sub={savedLocation ? area.trim() : undefined} />}
+            summary={<RowValue value={savedLocation ? place?.city ?? "" : "Add your location"} sub={savedLocation ? place?.area : undefined} />}
             needsAttention={!savedLocation}
             open={open === "location"}
             onToggle={() => toggle("location")}
           >
-            <Button title={gpsBusy ? "Finding you..." : "Use my location"} variant="secondary" loading={gpsBusy} onPress={onGps} />
-            <View style={styles.chips}>
-              {CITIES.map((c) => (
-                <Chip
-                  key={c}
-                  label={c}
-                  selected={cityPick === c}
-                  onPress={() => {
-                    setCityPick(c);
-                    setLocError("");
-                    setLocNotice("");
-                  }}
-                />
-              ))}
-            </View>
-            {cityPick === "Other" && (
-              <TextField
-                label="Your city or town"
-                value={otherCity}
-                onChangeText={(t) => { setOtherCity(t); setLocNotice(""); }}
-                placeholder="e.g. Ho"
-              />
-            )}
-            <TextField
-              label="Area or neighbourhood (optional)"
-              value={area}
-              onChangeText={(t) => { setArea(t); setLocNotice(""); }}
-              placeholder="e.g. East Legon"
-            />
-            <FormMessage message={locError} />
-            <FormMessage message={locNotice} tone="info" />
-            <Button title="Save location" loading={locSaving} onPress={onSaveLocation} />
+            <PlaceBlock place={place} onPlace={setPlace} />
           </Collapsible>
 
           <Collapsible
@@ -538,10 +461,13 @@ export default function NovaProfile() {
         </>
       )}
 
-      {admin ? <Button title="Admin dashboard" variant="secondary" onPress={() => router.push("/admin")} style={{ marginTop: spacing.md }} /> : null}
-      {reviewer && !admin ? <Button title="Review screenshots" variant="secondary" onPress={() => router.push("/review")} style={{ marginTop: spacing.md }} /> : null}
-      <Button title="My earnings" variant="secondary" onPress={() => router.push("/nova/earnings")} style={{ marginTop: spacing.md }} />
-      <Button title="Log out" variant="secondary" onPress={logOut} style={{ marginTop: spacing.md }} />
+      {admin ? <Button title="Admin dashboard" variant="secondary" onPress={() => router.push("/admin")} /> : null}
+      {reviewer && !admin ? <Button title="Review screenshots" variant="secondary" onPress={() => router.push("/review")} /> : null}
+      <Button title="My earnings" variant="secondary" onPress={() => router.push("/nova/earnings")} />
+      <NicheBlock />
+      <AlertSettings />
+      <SecuritySettings />
+      <Button title="Log out" variant="secondary" onPress={logOut} />
       <DeleteAccount />
     </ProfileShell>
   );

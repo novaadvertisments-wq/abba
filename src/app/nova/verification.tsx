@@ -2,7 +2,8 @@ import { FLOAT_BAR_SPACE } from "@/components/useTabBarOptions";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -230,6 +231,8 @@ function AccountCheck({ userId, account, reloadKey, recheck, onAsked, onBack }: 
   const router = useRouter();
   const platform = platformName(account.platform);
   const asPost = serviceKind(account.platform) !== "story";
+  const asIg = account.platform === "instagram_post" || account.platform === "instagram_reel"; // Instagram posts and Reels: profile + dashboard
+  const asTt = account.platform === "tiktok"; // TikTok: profile + TikTok Studio (28 days), sent together
   const [check, setCheck] = useState<Check | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const [boxes, setBoxes] = useState<Box[]>([]);
@@ -294,7 +297,14 @@ function AccountCheck({ userId, account, reloadKey, recheck, onAsked, onBack }: 
   //   Round 1, about the Nova: own story with its views (story services) or the profile (post services).
   //   Round 2, the ABBA poster: its story views (story services) or the opened poster post (post services).
   const kinds: ShotKind[] = [];
-  if (check?.state === "round1") kinds.push(asPost ? "profile" : "story_views");
+  // Instagram posts and Reels need two screenshots in round 1: the profile (followers) and the Professional Dashboard (30 days).
+  if (check?.state === "round1") {
+    if (asIg) {
+      for (const k of ["profile", "dashboard"] as ShotKind[]) if (!boxes.some((b) => b.kind === k && b.poster_id === check.poster_id && b.state === "accepted")) kinds.push(k);
+    } else if (asTt) {
+      for (const k of ["profile", "studio"] as ShotKind[]) if (!boxes.some((b) => b.kind === k && b.poster_id === check.poster_id && b.state === "accepted")) kinds.push(k);
+    } else kinds.push(asPost ? "profile" : "story_views");
+  }
   if (check?.state === "round2") kinds.push(asPost ? "poster_post" : "poster_views");
   const picked: ShotKind = kinds[0] ?? "poster_views";
   const kindInfo = SHOT_KINDS.find((k) => k.id === picked)!;
@@ -330,7 +340,7 @@ function AccountCheck({ userId, account, reloadKey, recheck, onAsked, onBack }: 
         return `We could not use that one. You can send another in ${m}:${sec}.`;
       }
       case "retry":
-        return `We could not use that screenshot. Send another: a clear, full screenshot from ${platform}${picked === "profile" || picked === "poster_post" ? "" : ", showing the views and how long ago it was posted"}.`;
+        return `We could not use that screenshot. Send another: a clear, full screenshot from ${platform}${picked === "profile" || picked === "poster_post" || picked === "dashboard" || picked === "studio" ? "" : ", showing the views and how long ago it was posted"}.`;
       default:
         return earlyNote;
     }
@@ -414,10 +424,14 @@ function AccountCheck({ userId, account, reloadKey, recheck, onAsked, onBack }: 
               </View>
               <HowStep
                 icon={asPost ? "person-circle-outline" : "stats-chart-outline"}
-                title={asPost ? "Round 1: your profile" : "Round 1: your own story"}
+                title={asPost ? (asIg ? "Round 1: your profile and dashboard" : asTt ? "Round 1: your profile and TikTok Studio" : "Round 1: your profile") : "Round 1: your own story"}
                 text={
                   asPost
-                    ? "Send a screenshot of your profile, with your followers and the views on your recent posts."
+                    ? asIg
+                      ? "Send two screenshots: your profile (with your followers) and your Professional Dashboard for the last 30 days (with Views, Viewers and Views by content type)."
+                      : asTt
+                        ? "Send two screenshots together: your profile (followers and the views on your recent posts) and TikTok Studio, Analytics, Overview, last 28 days (Post views)."
+                        : "Send a screenshot of your profile, with your followers and the views on your recent posts."
                     : "Send a screenshot of the views on your own story, after it has been up for at least 23 hours."
                 }
               />
@@ -439,11 +453,32 @@ function AccountCheck({ userId, account, reloadKey, recheck, onAsked, onBack }: 
           {check?.state === "round1" && (
             <Card style={styles.card}>
               <View style={styles.histHead}>
-                <Text style={styles.cardTitle}>{asPost ? "Round 1: your profile" : "Round 1: your own story"}</Text>
+                <Text style={styles.cardTitle}>{asIg ? (picked === "dashboard" ? "Round 1: your dashboard (2 of 2)" : "Round 1: your profile (1 of 2)") : asTt ? (picked === "studio" ? "Round 1: TikTok Studio (2 of 2)" : "Round 1: your profile (1 of 2)") : asPost ? "Round 1: your profile" : "Round 1: your own story"}</Text>
                 <InfoButton open={info === picked} onPress={() => toggleInfo(picked)} />
               </View>
               {info === picked && guide(picked)}
-              {asPost ? (
+              {asIg && picked === "dashboard" ? (
+                <Text style={styles.body}>
+                  Open your Professional dashboard, go to Performance, choose All content and 30 days, and take a screenshot. Views, Viewers and Views by
+                  content type must all show. Once it is accepted, your ABBA poster is ready right away.
+                </Text>
+              ) : asTt && picked === "studio" ? (
+                <Text style={styles.body}>
+                  Open TikTok Studio, go to Analytics and the Overview tab, choose the last 28 days, and take a screenshot. Post views and the dates must
+                  show. Once it is accepted, your ABBA poster is ready right away.
+                </Text>
+              ) : asTt ? (
+                <Text style={styles.body}>
+                  Open your TikTok profile and take a screenshot that shows your name, your followers and your recent posts with their views. Scroll so
+                  at least 6 posts that are not pinned show (pinned posts have a Pinned tag, they do not count). You can send this and your TikTok Studio
+                  screenshot one after the other.
+                </Text>
+              ) : asIg ? (
+                <Text style={styles.body}>
+                  Open your {platform === "Instagram" ? "Instagram" : platform} profile and take a screenshot that shows your name and your followers. The next
+                  step is your dashboard.
+                </Text>
+              ) : asPost ? (
                 <Text style={styles.body}>
                   Open your {platform} profile and take a screenshot. It must show your name, your followers and the views on your recent posts (
                   {platform === "X" ? "3 or more is best" : "6 or more is best"}; if you have fewer, show what you have). Once it is accepted, your ABBA

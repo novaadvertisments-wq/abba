@@ -3,6 +3,7 @@
 // { ok: false, message }.
 import * as Location from "expo-location";
 
+import { setDealNiches } from "./niches";
 import { supabase } from "./supabase";
 
 export type Offer = {
@@ -26,7 +27,9 @@ export type NewOffer = {
   description: string;
   budget_ghs: number;
   platforms: string[];
-  city: string; // empty = anywhere in Ghana
+  city: string; // always empty now: the place comes from the business's verified GPS place
+  radius_km?: number | null; // null = all of Ghana
+  niches?: string[]; // who it is for; empty = anyone
   target_views: number;
   recommended_ghs: number;
   kind: "single" | "multi";
@@ -56,10 +59,13 @@ export async function loadOffers(userId: string): Promise<{ ok: true; offers: Of
 
 export async function createOffer(userId: string, o: NewOffer): Promise<{ ok: true; id?: string } | Failure> {
   try {
-    const { data, error } = await supabase.from("offers").insert({ business_id: userId, ...o }).select("id").single();
+    const { niches, ...row } = o;
+    const { data, error } = await supabase.from("offers").insert({ business_id: userId, ...row }).select("id").single();
     // "P0001" is a message we wrote ourselves for the person to read (for example a daily limit).
     if (error) return error.code === "P0001" && error.message ? { ok: false, message: error.message } : FAIL;
-    return { ok: true, id: (data as { id?: string } | null)?.id };
+    const id = (data as { id?: string } | null)?.id;
+    await setDealNiches("offers", id, niches);
+    return { ok: true, id };
   } catch {
     return FAIL;
   }
@@ -87,15 +93,17 @@ export async function closeOffer(id: string): Promise<{ ok: true } | Failure> {
 
 // Only a number comes back, never any names.
 export async function countMatchingNovas(
-  city: string,
+  radiusKm: number | null,
   platforms: string[],
   kind: "single" | "multi",
+  niches: string[] = [],
 ): Promise<number | null> {
   try {
     const { data, error } = await supabase.rpc("count_matching_novas", {
-      p_city: city,
+      p_radius: radiusKm,
       p_platforms: platforms,
       p_kind: kind,
+      p_niches: niches,
     });
     if (error || typeof data !== "number") return null;
     return data;
